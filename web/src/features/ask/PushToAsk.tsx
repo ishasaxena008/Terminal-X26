@@ -22,7 +22,17 @@ function typing(t: EventTarget | null) {
 // "show me X over the last month", "go back", "full screen the chart", "compare these" drive the dashboard
 const UI_COMMAND = /^(please\s+)?(show( me)?|go back|back|undo|full ?screen|exit full ?screen|zoom|compare|filter|open|close)\b/i
 
+// alert responses and approvals, same words as VoiceOS: "run the weekend promo", "match it", "hold", "approve", "cancel"
+const RESPOND = /^(please\s+)?(run|match|hold|go with|do the|let'?s do)\b/i
+const APPROVE = /^(approve|approved|yes,? do it|do it|confirm)\b/i
+const DENY = /^(cancel|deny|not now|no,? don'?t)\b/i
+const fail = (what: string) => (e: Error) => toast(`Couldn’t ${what}: ${e.message}`, 'error')
+
 function ask(q: string) {
+  const t = q.trim()
+  if (APPROVE.test(t)) { api.approve().catch(fail('approve')); return }
+  if (DENY.test(t)) { api.deny().catch(fail('cancel')); return }
+  if (RESPOND.test(t)) { api.select({ option_text: t }).catch(fail('pick that option')); return }
   if (UI_COMMAND.test(q.trim())) {
     api.ui(q).catch(() => toast('Couldn’t change the view. Is the backend running?', 'error'))
     return
