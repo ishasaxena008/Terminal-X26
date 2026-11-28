@@ -7,7 +7,8 @@ import { Panel } from '@/lib/ui'
 import { set, useStore } from '@/state/store'
 
 // Muted, distinguishable on paper. "You" is always ink.
-const PALETTE = ['#2D49C1', '#B93A26', '#A3650F', '#2E7550', '#7A4FB5', '#2B7F8C', '#9C4D74']
+const PALETTE = ['#00B870', '#A98BFF', '#F2A35E', '#E09BAE', '#4F7DB0', '#005A5A', '#BF7F95']
+const BY_SLUG: Record<string, string> = { 'daily-grind': '#00B870', starbucks: '#E09BAE', 'bean-there': '#A98BFF', 'joes-bakery': '#F2A35E' }
 const RANGES = [7, 30, 90]
 
 /** Price history for one item across competitors, with news markers. Voice/typed "show me X over the last month" drives it. */
@@ -29,8 +30,8 @@ export function Timeline({ className }: { className?: string }) {
 
   const colorOf = useMemo(() => {
     const m = new Map<string, string>()
-    competitors.forEach((c, i) => m.set(c.slug, PALETTE[i % PALETTE.length]))
-    m.set('us', '#1C1B19')
+    competitors.forEach((c, i) => m.set(c.slug, BY_SLUG[c.slug] ?? PALETTE[i % PALETTE.length]))
+    m.set('us', '#152A32')
     return (slug: string) => m.get(slug) ?? '#8C877C'
   }, [competitors])
 
@@ -130,7 +131,7 @@ export function Timeline({ className }: { className?: string }) {
             ))}
             {lines.map((l) => (
               <g key={l.slug}>
-                <path d={l.d} fill="none" stroke={colorOf(l.slug)} strokeWidth={l.slug === 'us' ? 2.25 : 1.75} strokeLinejoin="round" strokeDasharray={l.slug === 'us' ? '5 4' : undefined} />
+                <path d={l.d} fill="none" stroke={colorOf(l.slug)} strokeWidth={l.slug === 'us' ? 3.5 : 2.75} strokeLinejoin="round" strokeDasharray={l.slug === 'us' ? '5 4' : undefined} />
                 <circle cx={W - P.r} cy={l.ly} r={3} fill={colorOf(l.slug)} />
               </g>
             ))}

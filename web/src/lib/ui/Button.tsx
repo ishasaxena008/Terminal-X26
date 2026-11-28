@@ -6,7 +6,7 @@ const variants: Record<Variant, string> = {
   primary: 'bg-ink text-white hover:bg-ink/85 font-medium',
   ghost: 'bg-panel text-ink shadow-[var(--shadow-card)] hover:bg-panel-2',
   danger: 'bg-panel text-danger shadow-[var(--shadow-card)] hover:bg-danger-soft',
-  success: 'bg-green text-white hover:bg-green/90 font-medium',
+  success: 'bg-[#7FE5B6] text-ink hover:bg-[#6CDCA8] font-medium',
   chip: 'bg-panel text-ink shadow-[var(--shadow-card)] hover:bg-accent-soft hover:text-accent',
   quiet: 'text-ink-2 hover:bg-ink/5 hover:text-ink',
 }
