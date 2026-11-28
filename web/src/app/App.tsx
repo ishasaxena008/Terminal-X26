@@ -1,5 +1,6 @@
 import { LayoutGroup, motion, MotionConfig } from 'framer-motion'
 import { AskLayer } from '@/features/ask/AskLayer'
+import { PushToAsk } from '@/features/ask/PushToAsk'
 import { PriceGrid } from '@/features/grid/PriceGrid'
 import { ThreatStrip } from '@/features/grid/ThreatStrip'
 import { Timeline } from '@/features/grid/Timeline'
@@ -48,6 +49,7 @@ export default function App() {
         </LayoutGroup>
         )}
         <AskLayer />
+        <PushToAsk />
         <EmailDialog />
         <EmailSettings />
         <Toaster />
