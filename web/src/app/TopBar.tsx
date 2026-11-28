@@ -1,9 +1,9 @@
-import { ArrowLeft, Volume2, VolumeX } from 'lucide-react'
+import { ArrowLeft, House, Mail, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { timeAgo } from '@/lib/format'
 import { setMuted } from '@/lib/speech'
 import { cx } from '@/lib/ui'
-import { set, useStore } from '@/state/store'
+import { goHome, set, useStore } from '@/state/store'
 import { ListenButton } from '@/features/insights/ListenButton'
 
 function Mark() {
@@ -23,6 +23,8 @@ export function TopBar() {
   const mode = useStore((s) => s.mode)
   const online = useStore((s) => s.backendOnline)
   const biz = useStore((s) => s.business)
+  const emailFrom = useStore((s) => s.emailFrom)
+  const atHome = useStore((s) => !s.setupOpen && !s.view.competitor && !s.view.compare && !s.view.fullscreen)
   const [, tick] = useState(0)
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 15000); return () => clearInterval(t) }, [])
 
@@ -37,11 +39,27 @@ export function TopBar() {
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-4 border-b border-line bg-bg px-5">
-      <div className="flex items-center gap-2.5 text-ink">
+      <button
+        onClick={goHome}
+        title="Home"
+        className="-ml-1.5 flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1 text-ink transition-colors duration-150 hover:bg-ink/5"
+      >
         <Mark />
         <span className="text-[1.05rem] font-semibold tracking-[-0.01em]">SignalGrid</span>
-        {biz && <span className="text-[1.05rem] text-ink-3">/ {biz.name}</span>}
-      </div>
+        {biz && <span className="max-w-[16rem] truncate text-[1.05rem] text-ink-3">/ {biz.name}</span>}
+      </button>
+      {biz && (
+        <button
+          onClick={goHome}
+          aria-current={atHome ? 'page' : undefined}
+          className={cx(
+            'flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm transition-colors duration-150',
+            atHome ? 'text-ink' : 'text-ink-2 hover:bg-ink/5 hover:text-ink',
+          )}
+        >
+          <House size={16} strokeWidth={1.75} aria-hidden /> Home
+        </button>
+      )}
       <div className="flex items-center gap-2 text-sm text-ink-2">
         <span
           aria-hidden
@@ -62,6 +80,15 @@ export function TopBar() {
           </button>
         )}
         {mode === 'mock' && <span className="rounded-md bg-amber-soft px-2 py-0.5 text-xs font-medium text-amber">Sample data</span>}
+        <button
+          onClick={() => set({ settingsOpen: true })}
+          title={emailFrom ? `Price requests are sent from ${emailFrom}` : 'Set up the email account price requests are sent from'}
+          className="flex h-9 max-w-[16rem] cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm text-ink-2 transition-colors duration-150 hover:bg-ink/5 hover:text-ink"
+        >
+          <Mail size={16} strokeWidth={1.75} aria-hidden className="shrink-0" />
+          <span className="truncate">{emailFrom ?? 'Email'}</span>
+          {!emailFrom && <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber" />}
+        </button>
         <ListenButton />
         <button
           onClick={() => setMuted(!muted)}

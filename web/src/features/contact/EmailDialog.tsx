@@ -20,6 +20,7 @@ export function EmailDialog() {
   const id = useStore((s) => s.emailOpen)
   const c = useStore((s) => s.contacts.find((x) => x.id === s.emailOpen))
   const provider = useStore((s) => s.emailProvider)
+  const from = useStore((s) => s.emailFrom)
   const [to, setTo] = useState('')
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
@@ -150,11 +151,11 @@ export function EmailDialog() {
                 {copied ? <Check size={15} strokeWidth={2} aria-hidden /> : <Copy size={15} strokeWidth={1.75} aria-hidden />}
                 {copied ? 'Copied' : 'Copy'}
               </Button>
-              {!provider && (
-                <p className="w-full pt-1 text-[0.78rem] leading-relaxed text-ink-3">
-                  To send from here, add a free Brevo key (<code className="font-mono">BREVO_API_KEY</code> + <code className="font-mono">MAIL_FROM</code>) or SMTP details to <code className="font-mono">.env</code>.
-                </p>
-              )}
+              <p className="w-full pt-1 text-[0.78rem] leading-relaxed text-ink-3">
+                {provider
+                  ? <>Sends from <span className="text-ink-2">{from}</span>. <button onClick={() => set({ settingsOpen: true })} className="cursor-pointer text-accent hover:underline">Change</button></>
+                  : <>To send from here, <button onClick={() => set({ settingsOpen: true })} className="cursor-pointer font-medium text-accent hover:underline">add your email account</button> (free, takes a minute).</>}
+              </p>
             </footer>
           </motion.div>
         </motion.div>

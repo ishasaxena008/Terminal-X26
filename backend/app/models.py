@@ -169,3 +169,17 @@ class ContactRequest(SQLModel, table=True):
     error: Optional[str] = None
     sent_at: Optional[datetime] = None
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class EmailAccount(SQLModel, table=True):
+    """The owner's own email account for sending price requests (one row). Kept when the business
+    changes. The password stays in the local database only and is never sent back to the browser."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    provider: str = "smtp"                  # smtp | brevo
+    email: str
+    display_name: Optional[str] = None
+    smtp_host: Optional[str] = None
+    smtp_port: int = 587
+    smtp_user: Optional[str] = None
+    secret: str = ""                        # app password, or Brevo API key
+    verified_at: Optional[datetime] = None

@@ -36,9 +36,9 @@ The first screen asks for **your website**. SignalGrid then:
 3. Looks up businesses of the same kind around you with the OpenStreetMap Overpass API (800 m, widening to 3 km), and adds the nearest 8 with their real distances.
 4. Reads each competitor's website for prices, following a "Menu" link when the homepage has none. With a Gemini key, it also searches Google for prices at places that don't publish them, keeping only prices it found with a source.
 
-5. For places with no prices anywhere, finds a public email (OpenStreetMap, mailto links, contact pages, Cloudflare-hidden addresses) and drafts a short, honest request. Nothing is sent until you review it and press **Send** (free Brevo key or SMTP in `.env`), or use **Open in my email app**. Paste their reply and the prices go into the grid.
+5. For places with no prices anywhere, finds a public email (OpenStreetMap, mailto links, contact pages, Cloudflare-hidden addresses) and drafts a short, honest request. Nothing is sent until you review it and press **Send**. Add the account it sends from under **Email** in the top bar: your own address plus an app password (Gmail, Outlook, Yahoo and iCloud servers fill in automatically), or a free Brevo key. Saving only checks the login; the password stays in the local database. Without an account, **Open in my email app** still works. Paste their reply and the prices go into the grid.
 
-No demo data is involved; "← Change" in the top bar goes back to the setup screen with your current website filled in (and "Back" returns without changing anything); "Stop and edit" cancels a run partway. Then type into the box on the right:
+No demo data is involved; **Home** (or the SignalGrid logo) returns to the dashboard with filters cleared; "← Change" in the top bar goes back to the setup screen with your current website filled in (and "Back" returns without changing anything); "Stop and edit" cancels a run partway. Then type into the box on the right:
 
 - **Your prices:** “our latte is $4.75, cappuccino $4.50”. The grid compares every competitor against these.
 - **A competitor's website:** paste the link (their menu page works best). SignalGrid reads their prices now and rechecks every 30 minutes.

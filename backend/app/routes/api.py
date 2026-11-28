@@ -244,6 +244,89 @@ def contact_reply(cid: int, body: schemas.QueryIn, session: Session = Depends(ge
     return {"items": items}
 
 
+@router.get("/email-account")
+def email_account_get():
+    """Which account price-request emails are sent from. Never includes the password."""
+    from .. import mailer
+    return mailer_out(mailer.account())
+
+
+@router.post("/email-account", dependencies=auth)
+async def email_account_save(body: schemas.EmailAccountIn, session: Session = Depends(get_session)):
+    """Save the owner's email login after checking it works (no email is sent)."""
+    from .. import mailer
+    from ..models import EmailAccount
+    email = body.email.strip()
+    if "@" not in email:
+        raise HTTPException(422, "That doesn't look like an email address.")
+    if body.provider == "brevo":
+        acct = mailer.Account("brevo", email, body.display_name, secret=body.password.strip())
+    else:
+        host, port = body.smtp_host, body.smtp_port
+        if not host:
+            guess = mailer.guess_smtp(email)
+            if not guess:
+                raise HTTPException(422, "I don't know the mail server for that address. Add the SMTP server and port.")
+            host, port = guess
+        acct = mailer.Account("smtp", email, body.display_name, host.strip(), int(port or 587),
+                              (body.smtp_user or email).strip(), body.password.replace(" ", "") if "gmail" in host else body.password)
+    try:
+        await mailer.verify(acct)
+    except Exception as e:
+        raise HTTPException(400, str(e))
+    from ..models import utcnow
+    session.execute(EmailAccount.__table__.delete())  # one account
+    session.add(EmailAccount(provider=acct.provider, email=acct.email, display_name=acct.name,
+                             smtp_host=acct.host, smtp_port=acct.port, smtp_user=acct.user, secret=acct.secret,
+                             verified_at=utcnow()))
+    session.commit()
+    events.emit("state_reset", {})
+    return mailer_out(mailer.account())
+
+
+@router.post("/email-account/test", dependencies=auth)
+async def email_account_test():
+    """Send a test email to the owner's own address."""
+    from .. import business, mailer
+    a = mailer.account()
+    if not a:
+        raise HTTPException(400, "No email account set up yet.")
+    try:
+        await mailer.send(a.email, "SignalGrid test email",
+                          "This is a test from SignalGrid. Price requests to competitors will be sent from this "
+                          "address, and their replies will come back here.", from_name=business.our_name())
+    except Exception as e:
+        raise HTTPException(502, str(e))
+    return {"ok": True, "to": a.email}
+
+
+@router.delete("/email-account", dependencies=auth)
+def email_account_delete(session: Session = Depends(get_session)):
+    from ..models import EmailAccount
+    session.execute(EmailAccount.__table__.delete())
+    session.commit()
+    events.emit("state_reset", {})
+    return {"ok": True}
+
+
+def mailer_out(a) -> dict:
+    from .. import mailer
+    if a is None:
+        return {"configured": False, "provider": None, "email": None, "display_name": None, "smtp_host": None,
+                "smtp_port": None}
+    return {"configured": True, "provider": a.provider, "email": a.email, "display_name": a.name,
+            "smtp_host": a.host, "smtp_port": a.port, "help_url": mailer.APP_PASSWORD_HELP.get(a.host or "")}
+
+
+@router.get("/email-account/guess")
+def email_account_guess(email: str):
+    """Mail server + app-password help page for an address (so the form can fill itself in)."""
+    from .. import mailer
+    g = mailer.guess_smtp(email)
+    return {"smtp_host": g[0] if g else None, "smtp_port": g[1] if g else None,
+            "help_url": mailer.APP_PASSWORD_HELP.get(g[0]) if g else None}
+
+
 def emit_contacts(session: Session) -> None:
     events.emit("state_reset", {})
 

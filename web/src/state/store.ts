@@ -81,6 +81,9 @@ interface Store {
   setup: SetupState
   contacts: ContactOut[]
   emailProvider: 'brevo' | 'smtp' | null
+  emailFrom: string | null
+  /** the Email settings dialog */
+  settingsOpen: boolean
   /** the owner went back to change their website (setup screen over an existing business) */
   setupOpen: boolean
   /** id of the email being reviewed in the dialog */
@@ -111,11 +114,22 @@ export const useStore = create<Store>(() => ({
   setup: { running: false, steps: [], error: null },
   contacts: [],
   emailProvider: null,
+  emailFrom: null,
+  settingsOpen: false,
   setupOpen: false,
   emailOpen: null,
 }))
 
 export const set = useStore.setState
+
+/** Home: the dashboard as it first opens. Closes setup and dialogs, clears filters and answers. */
+export function goHome() {
+  useStore.setState({
+    setupOpen: false, emailOpen: null, settingsOpen: false, answer: null, askPending: null, highlight: null,
+    view: DEFAULT_VIEW, viewHistory: [],
+  })
+  document.querySelectorAll('[data-scroll-home]').forEach((el) => el.scrollTo({ top: 0, behavior: 'smooth' }))
+}
 export const get = useStore.getState
 
 export function loadState(s: StateOut) {
@@ -133,6 +147,7 @@ export function loadState(s: StateOut) {
     setup: s.setup ?? { running: false, steps: [], error: null },
     contacts: s.contacts ?? [],
     emailProvider: s.email_provider ?? null,
+    emailFrom: s.email_from ?? null,
     pendingChanges: [],
     mentions: [],
     loaded: true,

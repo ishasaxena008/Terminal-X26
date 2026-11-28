@@ -141,6 +141,13 @@ export interface StateOut {
   setup?: SetupState
   contacts?: ContactOut[]
   email_provider?: 'brevo' | 'smtp' | null
+  email_from?: string | null
+}
+
+/** Where price-request emails are sent from. Never includes the password. */
+export interface EmailAccountOut {
+  configured: boolean; provider: 'smtp' | 'brevo' | null; email: string | null; display_name: string | null
+  smtp_host: string | null; smtp_port: number | null; help_url?: string | null
 }
 
 /** A drafted email asking a competitor for prices (backend/app/contact.py). Sent only on the owner's click. */

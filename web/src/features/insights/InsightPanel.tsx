@@ -64,7 +64,7 @@ export function InsightPanel({ className }: { className?: string }) {
   return (
     <section className={cx('flex min-h-0 flex-col overflow-hidden rounded-xl border border-transparent bg-panel-2 shadow-[var(--shadow-card)]', className)}>
       <Composer />
-      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3">
+      <div data-scroll-home className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3">
         {setupRunning && <SetupProgress compact />}
         <PriceRequests />
         <AnimatePresence initial={false}>{approval && <ApprovalCard key={`ap${approval.id}`} action={approval} />}</AnimatePresence>

@@ -73,6 +73,8 @@ def _plausible(name: str) -> bool:
     if not (2 <= len(n) <= 50) or JUNK_RE.search(n):
         return False
     words = re.findall(r"[A-Za-zÀ-ÿ]{2,}", n)
+    if not any(len(w) >= 3 for w in words) or n.isupper() and len(n) <= 4:   # "CA", "ON", "NY"
+        return False
     return 1 <= len(words) <= 7 and n[0].isalnum() and not n.lower().startswith(("from ", "and ", "or ", "all "))
 
 

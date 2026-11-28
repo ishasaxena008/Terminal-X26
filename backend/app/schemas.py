@@ -61,6 +61,16 @@ class SetupIn(BaseModel):
     address: Optional[str] = None
 
 
+class EmailAccountIn(BaseModel):
+    email: str
+    password: str                       # app password (SMTP) or API key (Brevo); never returned
+    provider: Literal["smtp", "brevo"] = "smtp"
+    display_name: Optional[str] = None
+    smtp_host: Optional[str] = None
+    smtp_port: Optional[int] = None
+    smtp_user: Optional[str] = None
+
+
 class ContactSendIn(BaseModel):
     to: str
     subject: str
@@ -277,6 +287,11 @@ def history(session: Session, competitor: Optional[str], product: Optional[str],
 
 
 # ---------------- whole dashboard ----------------
+def _email_from() -> Optional[str]:
+    from . import mailer
+    return mailer.sender()
+
+
 def _email_provider() -> Optional[str]:
     from . import mailer
     return mailer.provider()
@@ -316,6 +331,7 @@ def state_out(session: Session) -> dict:
         business=_business_out(session),
         contacts=[contact_out(session, r) for r in session.exec(select(ContactRequest).order_by(ContactRequest.id)).all()],
         email_provider=_email_provider(),
+        email_from=_email_from(),
         setup=state.setup,
         last_scan_at=iso(max(checked)) if checked else None,
     )

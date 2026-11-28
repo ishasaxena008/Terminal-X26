@@ -6,6 +6,7 @@ import { Timeline } from '@/features/grid/Timeline'
 import { InsightPanel } from '@/features/insights/InsightPanel'
 import { Setup } from '@/features/setup/Setup'
 import { EmailDialog } from '@/features/contact/EmailDialog'
+import { EmailSettings } from '@/features/contact/EmailSettings'
 import { useLiveConnection } from '@/lib/ws'
 import { Toaster } from '@/lib/ui'
 import { useStore } from '@/state/store'
@@ -48,6 +49,7 @@ export default function App() {
         )}
         <AskLayer />
         <EmailDialog />
+        <EmailSettings />
         <Toaster />
         <DebugPanel />
       </div>
