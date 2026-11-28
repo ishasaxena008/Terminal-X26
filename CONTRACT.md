@@ -4,7 +4,7 @@ The shared contract is **§C of SIGNALGRID-PLAN.md**. This file lists only the *
 of it. If this file and the plan disagree, this file wins. Ask Person 1 for changes (write them in `CHANGES_NEEDED.md`).
 
 ## 1. LLM = Google Gemini (not Anthropic)
-- Env: `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-2.5-flash`), `LLM_TIMEOUT_SECONDS` (default 6).
+- Env: `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.5-flash-lite`; new keys get 404 on `gemini-2.5-flash`), `LLM_TIMEOUT_SECONDS` (default 10; Gemini rejects deadlines under 10s).
 - **Don't import an SDK yourself.** Use `backend/app/llm.py`:
   - `llm.generate(prompt, system=...) -> str | None`
   - `llm.generate_json(prompt, system=..., schema_hint='{"items":[...]}') -> dict | list | None`
