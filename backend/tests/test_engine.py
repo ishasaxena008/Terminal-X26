@@ -161,3 +161,44 @@ def test_unreachable_site_emits_error_and_does_not_crash():
         assert asyncio.run(check_competitor(s, c)) == []
         assert any(e["type"] == "error" for e in list(events.recent)[n0:])
         assert s.get(Competitor, c.id).status == "error"
+
+
+# ---------- Nimble (mocked: no real key/network needed) ----------
+def test_nimble_used_for_real_urls_and_falls_back(monkeypatch):
+    from app.engine import fetch
+    calls = []
+    good = "<html><body>" + "<p>Pilot Coffee latte $4.50 menu page text</p>" * 3 + "</body></html>"
+
+    async def fake_post(payload, key):
+        calls.append(payload)
+        return {"status": "success", "data": {"html": good}}
+
+    async def robots_ok(url):
+        return True
+
+    monkeypatch.setenv("NIMBLE_API_KEY", "k"); monkeypatch.setenv("USE_NIMBLE", "true")
+    monkeypatch.setattr(fetch, "_nimble_post", fake_post); monkeypatch.setattr(fetch, "_robots_allows", robots_ok)
+    r = asyncio.run(fetch.fetch_page("https://example-cafe.com/menu"))
+    assert r["source"] == "nimble" and "Pilot Coffee" in r["text"]
+    assert calls[0]["url"] == "https://example-cafe.com/menu" and calls[0]["formats"] == ["html"]
+
+    # local/demo URLs never go to Nimble
+    calls.clear()
+    async def fake_local(url):
+        return "<html><body>" + "x " * 40 + "</body></html>"
+    monkeypatch.setattr(fetch, "_httpx_fetch", fake_local)
+    assert asyncio.run(fetch.fetch_page("http://localhost:8200/daily-grind"))["source"] == "httpx"
+    assert calls == []
+
+    # Nimble failure -> falls back to httpx (which also fails here -> clean error, no crash of the process)
+    async def boom(payload, key):
+        raise RuntimeError("nimble down")
+    async def fake_httpx(url):
+        return good
+    monkeypatch.setattr(fetch, "_nimble_post", boom); monkeypatch.setattr(fetch, "_httpx_fetch", fake_httpx)
+    assert asyncio.run(fetch.fetch_page("https://example-cafe.com/menu"))["source"] == "httpx"
+
+    # no key -> straight to httpx
+    monkeypatch.setenv("NIMBLE_API_KEY", "")
+    assert asyncio.run(fetch.fetch_page("https://example-cafe.com/menu"))["source"] == "httpx"
+

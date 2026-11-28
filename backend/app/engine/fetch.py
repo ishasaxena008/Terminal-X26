@@ -4,7 +4,9 @@ Local/demo URLs -> httpx directly. Real URLs -> Nimble (step 6, not yet) -> http
 Returns {text, html, source, ms}.
 """
 from __future__ import annotations
+import os
 import time
+from urllib import robotparser
 from urllib.parse import urlparse
 import httpx
 from bs4 import BeautifulSoup
@@ -24,6 +26,47 @@ def html_to_text(html: str) -> str:
         t.decompose()
     lines = [" ".join(l.split()) for l in soup.get_text("\n").splitlines()]
     return "\n".join(l for l in lines if l)
+
+
+NIMBLE_URL = "https://sdk.nimbleway.com/v2/extract"   # docs.nimbleway.com/nimble-sdk/web-tools/extract/quickstart
+
+
+def _nimble_key() -> str:
+    key = os.getenv("NIMBLE_API_KEY", "").split(" #")[0].strip()
+    on = os.getenv("USE_NIMBLE", "true").split(" #")[0].strip().lower() in ("1", "true", "yes", "on")
+    return key if on else ""
+
+
+async def _nimble_post(payload: dict, key: str) -> dict:
+    async with httpx.AsyncClient(timeout=15.0) as c:
+        r = await c.post(NIMBLE_URL, json=payload,
+                         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+        r.raise_for_status()
+        return r.json()
+
+
+async def _nimble_fetch(url: str, key: str) -> str:
+    """Nimble Extract: POST {url, render:"auto", formats:["html"]} -> {status, data:{html}}."""
+    j = await _nimble_post({"url": url, "render": "auto", "formats": ["html"]}, key)
+    html = (j.get("data") or {}).get("html") or ""
+    if j.get("status") != "success" or len(html_to_text(html)) < 40:   # docs: "success" can still be a block page
+        raise RuntimeError(f"nimble returned no usable page (status={j.get('status')})")
+    return html
+
+
+async def _robots_allows(url: str) -> bool:
+    """Public pages only, respect robots.txt. If robots.txt can't be read, allow."""
+    u = urlparse(url)
+    try:
+        async with httpx.AsyncClient(timeout=4.0, headers={"User-Agent": UA}) as c:
+            r = await c.get(f"{u.scheme}://{u.netloc}/robots.txt")
+        if r.status_code != 200:
+            return True
+        rp = robotparser.RobotFileParser()
+        rp.parse(r.text.splitlines())
+        return rp.can_fetch(UA, url)
+    except Exception:
+        return True
 
 
 async def _httpx_fetch(url: str) -> str:
@@ -48,15 +91,23 @@ async def _playwright_fetch(url: str) -> str:
 async def fetch_page(url: str) -> dict:
     t0 = time.perf_counter()
     source, html, err = "httpx", None, None
-    # (step 6 will add: if not is_local(url) and Nimble enabled -> try Nimble first)
-    try:
-        html = await _httpx_fetch(url)
-    except Exception as e:  # fall through to playwright
-        err = e
+    if not is_local(url):
+        if not await _robots_allows(url):
+            raise RuntimeError(f"robots.txt disallows fetching {url}")
+        key = _nimble_key()
+        if key:                       # real sites: Nimble first, then fall through to httpx
+            try:
+                html, source = await _nimble_fetch(url, key), "nimble"
+            except Exception as e:
+                err = e
+    if html is None:
         try:
-            html = await _playwright_fetch(url)
-            source = "playwright"
-        except Exception:
-            raise RuntimeError(f"fetch failed for {url}: {err}") from err
+            html, source = await _httpx_fetch(url), "httpx"
+        except Exception as e:  # fall through to playwright
+            err = e
+            try:
+                html, source = await _playwright_fetch(url), "playwright"
+            except Exception:
+                raise RuntimeError(f"fetch failed for {url}: {err}") from err
     return {"text": html_to_text(html), "html": html, "source": source,
             "ms": int((time.perf_counter() - t0) * 1000)}
