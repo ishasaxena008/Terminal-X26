@@ -155,3 +155,17 @@ class Business(SQLModel, table=True):
     category: str = "cafe"                  # cafe | bakery | restaurant | bar | ... (OpenStreetMap-style)
     radius_m: int = 800
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class ContactRequest(SQLModel, table=True):
+    """An email asking a competitor for prices they don't publish. Drafted automatically,
+    sent only when the owner presses Send (see app/contact.py)."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    competitor_id: int = Field(index=True)
+    to_email: Optional[str] = None          # None = no address found
+    subject: str = ""
+    body: str = ""
+    status: str = "draft"                   # no_email | draft | sent | failed | replied
+    error: Optional[str] = None
+    sent_at: Optional[datetime] = None
+    created_at: datetime = Field(default_factory=utcnow)

@@ -3,7 +3,7 @@ import { get } from '@/state/store'
 import { API_BASE, API_TOKEN } from './config'
 import { mock } from './mock/backend'
 import type {
-  ActionOut, AnswerOut, ChangeOut, Competitor, HistorySeries, HoverContext, InsightOut, PriceGrid,
+  ActionOut, AnswerOut, ContactOut, ChangeOut, Competitor, HistorySeries, HoverContext, InsightOut, PriceGrid,
   QueryOut, ResearchCard, Signal, StateOut, ThreatOut, UiAction,
 } from './types'
 
@@ -75,6 +75,11 @@ export const api = {
   ask: (question: string) => (isMock() ? mock.ask({ question }) : req<AnswerOut>('POST', '/ask', { question }, 15000)),
   /** Set up from the owner's website (and/or name + address). Progress arrives as `setup_progress` events. */
   setup: (body: { website?: string; name?: string; address?: string }) => req<{ ok: boolean }>('POST', '/setup', body),
+  setupCancel: () => req<{ stopped: boolean }>('POST', '/setup/cancel'),
+  /** Send a reviewed price-request email (never automatic). */
+  contactSend: (id: number, body: { to: string; subject: string; body: string }) => req<ContactOut>('POST', `/contacts/${id}/send`, body, 30000),
+  /** Paste the competitor's reply; the prices in it go into the grid. */
+  contactReply: (id: number, text: string) => req<{ items: { product: string; price: number }[] }>('POST', `/contacts/${id}/reply`, { text }, 30000),
   /** Type-anything: a website to track, our prices, "research X", or a question. Live backend only. */
   query: (text: string) => req<QueryOut>('POST', '/query', { text }, 60000),
   ui: (command: string) => (isMock() ? mock.ui({ command }) : req<UiAction>('POST', '/ui', { command })),

@@ -202,8 +202,50 @@ async def setup(body: schemas.SetupIn):
     if not (body.website or body.address or body.name):
         raise HTTPException(422, "give a website, or a business name and address")
     state.setup = {"running": True, "steps": [], "error": None}
-    asyncio.create_task(discover.run_setup(body.website, body.name, body.address))
+    discover.start(body.website, body.name, body.address)
     return {"ok": True}
+
+
+@router.post("/setup/cancel", dependencies=auth)
+def setup_cancel():
+    from .. import discover
+    return {"stopped": discover.cancel()}
+
+
+@router.post("/contacts/{cid}/send", dependencies=auth)
+async def contact_send(cid: int, body: schemas.ContactSendIn, session: Session = Depends(get_session)):
+    """Send the price-request email the owner reviewed. Never called automatically."""
+    from .. import contact
+    from ..models import ContactRequest
+    req = session.get(ContactRequest, cid)
+    if not req:
+        raise HTTPException(404, "no such email")
+    if not body.to or "@" not in body.to:
+        raise HTTPException(422, "add their email address first")
+    req = await contact.send(session, req, body.to, body.subject, body.body)
+    emit_contacts(session)
+    if req.status == "failed":
+        raise HTTPException(502, req.error or "sending failed")
+    return schemas.contact_out(session, req)
+
+
+@router.post("/contacts/{cid}/reply", dependencies=auth)
+def contact_reply(cid: int, body: schemas.QueryIn, session: Session = Depends(get_session)):
+    """The owner pastes the competitor's reply; prices in it go into the grid."""
+    from .. import contact
+    from ..models import ContactRequest
+    req = session.get(ContactRequest, cid)
+    if not req:
+        raise HTTPException(404, "no such email")
+    items = contact.record_reply(session, req, body.text)
+    if not items:
+        raise HTTPException(422, "I couldn't find prices in that. Try lines like “latte $4.50”.")
+    events.emit("state_reset", {})
+    return {"items": items}
+
+
+def emit_contacts(session: Session) -> None:
+    events.emit("state_reset", {})
 
 
 @router.post("/query", dependencies=auth)

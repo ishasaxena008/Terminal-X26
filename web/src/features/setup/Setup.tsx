@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion'
-import { ArrowRight, Check, LoaderCircle, MapPin, X } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
+import { ArrowLeft, ArrowRight, Check, LoaderCircle, MapPin, Square, X } from 'lucide-react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { api } from '@/lib/api'
 import type { SetupStep } from '@/lib/types'
 import { cx } from '@/lib/ui'
@@ -51,11 +51,24 @@ export function SetupProgress({ compact = false }: { compact?: boolean }) {
 export function Setup() {
   const setup = useStore((s) => s.setup)
   const online = useStore((s) => s.backendOnline)
-  const [website, setWebsite] = useState('')
-  const [manual, setManual] = useState(false)
-  const [name, setName] = useState('')
-  const [address, setAddress] = useState('')
+  const biz = useStore((s) => s.business)
+  const editing = useStore((s) => s.setupOpen)
+  // start from what was used last time, so going back means editing, not retyping
+  const prev = setup.input ?? (biz ? { website: biz.website, name: biz.name, address: biz.address } : undefined)
+  const [website, setWebsite] = useState(prev?.website ?? '')
+  const [manual, setManual] = useState(!!(prev?.address && !prev?.website))
+  const [name, setName] = useState(prev?.website ? '' : prev?.name ?? '')
+  const [address, setAddress] = useState(prev?.website ? '' : prev?.address ?? '')
   const busy = setup.running
+  const started = useRef(false)
+
+  // a new setup finished: back to the dashboard
+  useEffect(() => {
+    if (busy) { started.current = true; return }
+    if (started.current && editing && !setup.error) set({ setupOpen: false })
+  }, [busy, editing, setup.error])
+
+  const stop = () => api.setupCancel().catch((e) => toast(`Couldn't stop: ${e.message}`, 'error'))
 
   const start = (e: FormEvent) => {
     e.preventDefault()
@@ -73,14 +86,23 @@ export function Setup() {
   const field = 'h-11 w-full rounded-lg border border-line-2 bg-panel px-3.5 text-[0.98rem] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-ink-3 focus:border-accent focus:shadow-[0_0_0_3px_rgb(45_73_193/0.12)] disabled:opacity-60'
 
   return (
-    <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto px-6 py-[12vh]">
+    <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto px-6 py-[10vh]">
       <div className="w-full max-w-[34rem]">
+        {biz && editing && !busy && (
+          <button
+            onClick={() => set({ setupOpen: false })}
+            className="-ml-2 mb-6 flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-[0.9rem] text-ink-2 transition-colors duration-150 hover:bg-ink/5 hover:text-ink"
+          >
+            <ArrowLeft size={16} strokeWidth={1.75} aria-hidden /> Back to {biz.name}
+          </button>
+        )}
         <motion.h1 {...stagger(0)} className="text-[1.9rem] font-semibold leading-tight tracking-[-0.02em] text-ink">
-          See who you’re up against.
+          {editing ? 'Change your business' : 'See who you’re up against.'}
         </motion.h1>
         <motion.p {...stagger(1)} className="mt-2 text-[1.02rem] leading-relaxed text-ink-2">
-          Enter your business’s website. SignalGrid reads your menu, finds the businesses like yours around you,
-          and keeps an eye on their prices.
+          {editing
+            ? 'Enter a different website or address. SignalGrid starts fresh for it: new neighbours, new prices.'
+            : 'Enter your business’s website. SignalGrid reads your menu, finds the businesses like yours around you, and keeps an eye on their prices.'}
         </motion.p>
 
         <motion.form {...stagger(2)} onSubmit={start} className="mt-7 space-y-3">
@@ -115,15 +137,26 @@ export function Setup() {
             </button>
           )}
 
+          <div className="mt-2 flex items-center gap-2">
           <button
             type="submit"
             disabled={busy || !online}
-            className="mt-2 flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-ink px-5 text-[0.98rem] font-medium text-white transition-[background-color,scale] duration-150 ease-out hover:bg-ink/85 disabled:cursor-not-allowed disabled:opacity-50 motion-safe:enabled:active:scale-[0.96]"
+            className="flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-ink px-5 text-[0.98rem] font-medium text-white transition-[background-color,scale] duration-150 ease-out hover:bg-ink/85 disabled:cursor-not-allowed disabled:opacity-50 motion-safe:enabled:active:scale-[0.96]"
           >
             {busy ? <LoaderCircle size={17} strokeWidth={2} className="animate-spin" aria-hidden /> : null}
             {busy ? 'Looking around…' : 'Find my competitors'}
             {!busy && <ArrowRight size={17} strokeWidth={2} aria-hidden />}
           </button>
+          {busy && (
+            <button
+              type="button"
+              onClick={stop}
+              className="flex h-11 cursor-pointer items-center gap-2 rounded-lg px-4 text-[0.95rem] text-ink-2 transition-[background-color,color,scale] duration-150 ease-out hover:bg-ink/5 hover:text-ink motion-safe:active:scale-[0.96]"
+            >
+              <Square size={13} strokeWidth={2.25} aria-hidden /> Stop and edit
+            </button>
+          )}
+          </div>
         </motion.form>
 
         {(setup.steps.length > 0 || setup.running || setup.error) && (

@@ -29,7 +29,7 @@ from .db import session_scope, wipe_db
 from .engine.extract import extract_items, normalize_product
 from .engine.fetch import fetch_page, html_to_text
 from .events import emit
-from .models import Business, Competitor, Item, OurMenuItem, utcnow
+from .models import Business, Competitor, ContactRequest, Item, OurMenuItem, utcnow
 
 log = logging.getLogger("signalgrid.discover")
 UA = "SignalGrid/0.1 (local business price monitor)"
@@ -332,6 +332,7 @@ async def _nominatim_nearby(lat: float, lng: float, category: str, radius: int) 
                     site = "https://" + site.lstrip("/")
                 la, lo = float(h["lat"]), float(h["lon"])
                 out.append({"name": h["name"], "website": site, "phone": t.get("phone") or t.get("contact:phone"),
+                            "email": t.get("email") or t.get("contact:email"),
                             "address": " ".join(x for x in [a.get("house_number"), a.get("road")] if x) or None,
                             "brand": t.get("brand"), "lat": la, "lng": lo,
                             "distance_m": haversine_m(lat, lng, la, lo)})
@@ -360,6 +361,7 @@ async def nearby(lat: float, lng: float, category: str, radius: int) -> list[dic
             site = "https://" + site.lstrip("/")
         addr = " ".join(x for x in [t.get("addr:housenumber"), t.get("addr:street")] if x) or None
         out.append({"name": name, "website": site, "phone": t.get("phone") or t.get("contact:phone"),
+                    "email": t.get("email") or t.get("contact:email"),
                     "address": addr, "brand": t.get("brand"), "lat": float(la), "lng": float(lo),
                     "distance_m": haversine_m(lat, lng, float(la), float(lo))})
     return sorted(out, key=lambda x: x["distance_m"])
@@ -396,12 +398,34 @@ def _slug(session: Session, name: str) -> str:
 
 
 # ---------------- the setup run ----------------
+_task: Optional[asyncio.Task] = None
+
+
+def start(website: Optional[str], name: Optional[str], address: Optional[str]) -> None:
+    global _task
+    _task = asyncio.create_task(run_setup(website, name, address))
+
+
+def cancel() -> bool:
+    if _task and not _task.done():
+        _task.cancel()
+        return True
+    return False
+
+
 async def run_setup(website: Optional[str], name: Optional[str], address: Optional[str]) -> None:
-    state.setup = {"running": True, "steps": [], "error": None}
+    state.setup = {"running": True, "steps": [], "error": None,
+                   "input": {"website": website, "name": name, "address": address}}
     emit("setup_progress", dict(state.setup))
     try:
         await _run(website, name, address)
         state.setup["running"] = False
+        emit("setup_progress", dict(state.setup))
+    except asyncio.CancelledError:
+        for st in state.setup.get("steps", []):
+            if st["status"] == "running":
+                st.update(status="failed", text=st["text"].rstrip("…") + " (stopped)")
+        state.setup.update(running=False, error="Stopped. Change the details and try again.")
         emit("setup_progress", dict(state.setup))
     except Exception as e:
         log.exception("setup failed")
@@ -513,8 +537,10 @@ async def _run(website: Optional[str], name: Optional[str], address: Optional[st
 
     # read their prices
     to_scan = [p for p in places if p["website"]]
+    osm_emails = {p["name"]: p["email"] for p in places if p.get("email")}
     if not to_scan:
         _progress("prices", "done", "None of them list a website on OpenStreetMap, so there are no prices to read yet.")
+        await _draft_emails(osm_emails)
         return
     _progress("prices", "running", f"Reading prices from {len(to_scan)} websites…")
     sem = asyncio.Semaphore(3)
@@ -565,8 +591,24 @@ async def _run(website: Optional[str], name: Optional[str], address: Optional[st
     # many local businesses don't publish prices on their own site: look for them on the web
     if llm.available():
         await _prices_from_web_search(prof)
+    await _draft_emails(osm_emails)
     with session_scope() as s:
         brain.recompute_threats(s, emit_updates=True)
+    emit("state_reset", {})
+
+
+async def _draft_emails(osm_emails: dict[str, str]) -> None:
+    """For places with no prices anywhere: find their email and draft a polite request (never sent here)."""
+    from . import contact
+    _progress("email", "running", "Finding email addresses for places that don't publish prices…")
+    with session_scope() as s:
+        n = await contact.prepare_requests(s, osm_emails)
+        total = len(s.exec(select(ContactRequest)).all())
+    if not total:
+        _progress("email", "done", "Every competitor has prices, no emails needed")
+    else:
+        _progress("email", "done", f"Drafted emails asking {n} of {total} places for prices"
+                  + (" (no public email for the rest)" if n < total else "") + ". Review and send them on the right.")
     emit("state_reset", {})
 
 

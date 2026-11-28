@@ -5,6 +5,7 @@ import { ThreatStrip } from '@/features/grid/ThreatStrip'
 import { Timeline } from '@/features/grid/Timeline'
 import { InsightPanel } from '@/features/insights/InsightPanel'
 import { Setup } from '@/features/setup/Setup'
+import { EmailDialog } from '@/features/contact/EmailDialog'
 import { useLiveConnection } from '@/lib/ws'
 import { Toaster } from '@/lib/ui'
 import { useStore } from '@/state/store'
@@ -18,7 +19,7 @@ export default function App() {
   useLiveConnection()
   const fullscreen = useStore((s) => s.view.fullscreen)
   const hasData = useStore((s) => (s.grid?.products.length ?? 0) > 0)
-  const needsSetup = useStore((s) => s.loaded && s.mode === 'live' && !s.business)
+  const needsSetup = useStore((s) => s.loaded && s.mode === 'live' && (!s.business || s.setupOpen))
 
   return (
     <MotionConfig reducedMotion="user">
@@ -46,6 +47,7 @@ export default function App() {
         </LayoutGroup>
         )}
         <AskLayer />
+        <EmailDialog />
         <Toaster />
         <DebugPanel />
       </div>

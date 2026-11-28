@@ -139,6 +139,15 @@ export interface StateOut {
   last_scan_at: string | null
   business?: Business | null
   setup?: SetupState
+  contacts?: ContactOut[]
+  email_provider?: 'brevo' | 'smtp' | null
+}
+
+/** A drafted email asking a competitor for prices (backend/app/contact.py). Sent only on the owner's click. */
+export interface ContactOut {
+  id: number; competitor_slug: string | null; competitor_name: string | null
+  to: string | null; subject: string; body: string
+  status: 'no_email' | 'draft' | 'sent' | 'failed' | 'replied'; error: string | null; sent_at: string | null
 }
 
 /** The owner's business, set up from their website (backend/app/discover.py). */
@@ -147,7 +156,10 @@ export interface Business {
   lat: number | null; lng: number | null; category: string; radius_m: number
 }
 export interface SetupStep { key: string; status: 'running' | 'done' | 'failed'; text: string }
-export interface SetupState { running: boolean; steps: SetupStep[]; error: string | null }
+export interface SetupState {
+  running: boolean; steps: SetupStep[]; error: string | null
+  input?: { website?: string | null; name?: string | null; address?: string | null }
+}
 
 export interface HistorySeries { competitor: string; product: string; points: { at: string; price: number }[] }
 

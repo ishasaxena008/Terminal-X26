@@ -63,7 +63,7 @@ def _from_attributes(html: str):
 
 # words that mark checkout / promo text rather than a menu item
 JUNK_RE = re.compile(
-    r"^(from|each|only|now|title|untitled|default title|product|item|add)$|^\d{1,2}\s?(am|pm)\b|\b\d{1,2}\s?(am|pm)\b|\b(shipping|shipments?|delivery fee|subtotal|total|sale|regular price|unit price|price|orders?|cart|checkout|gift ?cards?|"
+    r"^(from|each|only|now|title|untitled|default title|product|item|add)$|^\d+\s*(for|pack|pcs|pieces|x|count|ct)\b|\b(for|buy)\s*\d+\s*$|^\d{1,2}\s?(am|pm)\b|\b\d{1,2}\s?(am|pm)\b|\b(shipping|shipments?|delivery fee|subtotal|total|sale|regular price|unit price|price|orders?|cart|checkout|gift ?cards?|"
     r"tax|taxes|discount|save|off|free|rewards?|points|log ?in|account|newsletter|sign ?up|starting|was|"
     r"deposit|tip|minimum|coupon|promo code|per month|subscription|subscribe|quantity|qty)\b", re.I)
 

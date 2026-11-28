@@ -18,7 +18,7 @@ from sqlmodel import Session, select
 
 from . import state
 from .business import our_name
-from .models import (Action, Change, Competitor, Insight, Item, OurMenuItem, ResearchCard, Signal, Snapshot,
+from .models import (Action, ContactRequest, Change, Competitor, Insight, Item, OurMenuItem, ResearchCard, Signal, Snapshot,
                      Threat, utcnow)
 
 US_SLUG = "us"
@@ -59,6 +59,12 @@ class SetupIn(BaseModel):
     website: Optional[str] = None
     name: Optional[str] = None
     address: Optional[str] = None
+
+
+class ContactSendIn(BaseModel):
+    to: str
+    subject: str
+    body: str
 
 
 class QueryIn(BaseModel):
@@ -271,6 +277,18 @@ def history(session: Session, competitor: Optional[str], product: Optional[str],
 
 
 # ---------------- whole dashboard ----------------
+def _email_provider() -> Optional[str]:
+    from . import mailer
+    return mailer.provider()
+
+
+def contact_out(session: Session, r: "ContactRequest") -> dict:
+    c = session.get(Competitor, r.competitor_id)
+    return dict(id=r.id, competitor_slug=c.slug if c else None, competitor_name=c.name if c else None,
+                to=r.to_email, subject=r.subject, body=r.body, status=r.status, error=r.error,
+                sent_at=iso(r.sent_at))
+
+
 def _business_out(session: Session) -> Optional[dict]:
     from .models import Business
     b = session.exec(select(Business)).first()
@@ -296,6 +314,8 @@ def state_out(session: Session) -> dict:
         research=[research_out(r) for r in research],
         listening=state.listening,
         business=_business_out(session),
+        contacts=[contact_out(session, r) for r in session.exec(select(ContactRequest).order_by(ContactRequest.id)).all()],
+        email_provider=_email_provider(),
         setup=state.setup,
         last_scan_at=iso(max(checked)) if checked else None,
     )

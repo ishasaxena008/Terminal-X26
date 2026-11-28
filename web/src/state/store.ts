@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type {
   AnswerOut, ChangeOut, Competitor, HoverContext, InsightOut, OurMenuItem, PriceGrid,
-  Business, QueryOut, ResearchCard, SetupState, Signal, StateOut, ThreatOut,
+  Business, ContactOut, QueryOut, ResearchCard, SetupState, Signal, StateOut, ThreatOut,
 } from '@/lib/types'
 
 /**
@@ -79,6 +79,12 @@ interface Store {
   queries: QueryEntry[]
   business: Business | null
   setup: SetupState
+  contacts: ContactOut[]
+  emailProvider: 'brevo' | 'smtp' | null
+  /** the owner went back to change their website (setup screen over an existing business) */
+  setupOpen: boolean
+  /** id of the email being reviewed in the dialog */
+  emailOpen: number | null
 }
 
 export const useStore = create<Store>(() => ({
@@ -103,6 +109,10 @@ export const useStore = create<Store>(() => ({
   queries: loadQueries(),
   business: null,
   setup: { running: false, steps: [], error: null },
+  contacts: [],
+  emailProvider: null,
+  setupOpen: false,
+  emailOpen: null,
 }))
 
 export const set = useStore.setState
@@ -121,6 +131,8 @@ export function loadState(s: StateOut) {
     last_scan_at: s.last_scan_at ?? null,
     business: s.business ?? null,
     setup: s.setup ?? { running: false, steps: [], error: null },
+    contacts: s.contacts ?? [],
+    emailProvider: s.email_provider ?? null,
     pendingChanges: [],
     mentions: [],
     loaded: true,

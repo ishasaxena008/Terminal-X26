@@ -3,7 +3,7 @@ import { useHoverContext } from '@/lib/hover'
 import { distance } from '@/lib/format'
 import type { ThreatOut } from '@/lib/types'
 import { cx, Sparkline } from '@/lib/ui'
-import { useStore } from '@/state/store'
+import { set, useStore } from '@/state/store'
 
 const level = (s: number) => (s >= 65 ? { label: 'High', cls: 'text-danger' } : s >= 40 ? { label: 'Medium', cls: 'text-amber' } : { label: 'Low', cls: 'text-ink-2' })
 
@@ -13,6 +13,7 @@ function ThreatCard({ t }: { t: ThreatOut }) {
   const highlighted = useStore((s) => s.highlight?.key === `threat:${t.slug}`)
   const focused = useStore((s) => s.view.competitor === t.slug)
   const hasPrices = useStore((s) => !!s.grid?.cells.some((c) => c.slug === t.slug))
+  const contact = useStore((s) => s.contacts.find((c) => c.competitor_slug === t.slug))
   const hover = useHoverContext({
     element_id: `threat:${t.slug}`, kind: 'competitor_card', competitor: t.slug, value: t.score,
     label: `${t.name} threat score ${t.score} (${t.reason})`,
@@ -63,7 +64,17 @@ function ThreatCard({ t }: { t: ThreatOut }) {
       </div>
       <p className="mt-1.5 line-clamp-2 text-[0.82rem] leading-snug text-ink-2" title={t.reason}>{t.reason.replace(/^Threat[^:]*:\s*/i, '')}</p>
       {!hasPrices && (
-        <p className="mt-1 text-[0.75rem] text-ink-3">{comp?.url ? 'No prices on their website' : 'No website listed'}</p>
+        <p className="mt-1 flex items-center gap-1.5 text-[0.75rem] text-ink-3">
+          {comp?.url ? 'No prices on their website' : 'No website listed'}
+          {contact && (
+            <button
+              onClick={(e) => { e.stopPropagation(); set({ emailOpen: contact.id }) }}
+              className="cursor-pointer font-medium text-accent hover:underline"
+            >
+              {contact.status === 'sent' ? '· Add their reply' : contact.to ? '· Ask by email' : '· Add an email'}
+            </button>
+          )}
+        </p>
       )}
     </div>
   )

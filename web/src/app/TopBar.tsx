@@ -1,10 +1,9 @@
-import { MapPin, Volume2, VolumeX } from 'lucide-react'
-import { api } from '@/lib/api'
+import { ArrowLeft, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { timeAgo } from '@/lib/format'
 import { setMuted } from '@/lib/speech'
 import { cx } from '@/lib/ui'
-import { toast, useStore } from '@/state/store'
+import { set, useStore } from '@/state/store'
 import { ListenButton } from '@/features/insights/ListenButton'
 
 function Mark() {
@@ -53,16 +52,12 @@ export function TopBar() {
       <div className="ml-auto flex items-center gap-1.5">
         {biz && (
           <button
-            onClick={() => {
-              if (window.confirm(`Start over with a different business? This clears ${biz.name}'s competitors and history.`)) {
-                api.reset().catch((e) => toast(`Couldn't reset: ${e.message}`, 'error'))
-              }
-            }}
-            title={biz.address ?? undefined}
-            className="hidden h-9 max-w-[18rem] cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm text-ink-2 transition-colors duration-150 hover:bg-ink/5 hover:text-ink lg:flex"
+            onClick={() => set({ setupOpen: true })}
+            title={`Change the website or address${biz.website ? ` (now ${biz.website})` : ''}`}
+            className="hidden h-9 max-w-[20rem] cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm text-ink-2 transition-colors duration-150 hover:bg-ink/5 hover:text-ink lg:flex"
           >
-            <MapPin size={15} strokeWidth={1.75} aria-hidden className="shrink-0" />
-            <span className="truncate">{biz.address ?? 'Location'}</span>
+            <ArrowLeft size={15} strokeWidth={1.75} aria-hidden className="shrink-0" />
+            <span className="truncate">{biz.website?.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') ?? biz.address ?? 'Change'}</span>
             <span className="shrink-0 text-ink-3">· Change</span>
           </button>
         )}
