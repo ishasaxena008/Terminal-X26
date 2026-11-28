@@ -46,7 +46,7 @@ async def _check(session, competitor: Competitor) -> list[Change]:
         session.commit()
 
         page = await fetch_page(competitor.url)
-        data = extract_items(page["text"], page["html"])
+        data = await asyncio.to_thread(extract_items, page["text"], page["html"])   # may call Gemini
         h = content_hash(page["text"])
 
         prev = session.exec(select(Snapshot).where(Snapshot.competitor_id == competitor.id)

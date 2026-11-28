@@ -97,10 +97,45 @@ def _from_text(text: str):
     return items, fees
 
 
+LLM_SCHEMA = ('{"items":[{"product":str,"price":number,"size_oz":number|null,"unit":str|null,"notes":str|null}],'
+              '"fees":[str],"policies":[str]}')
+
+
+def _from_llm(text: str):
+    """Last resort: ask Gemini (via app.llm, which returns None with no key / on any failure).
+    Every price must literally appear in the page text, so nothing can be invented."""
+    try:
+        from .. import llm
+        if not llm.available() or not (text or "").strip():
+            return None
+        out = llm.generate_json(
+            "Extract the menu from this café web page text. Only use what is on the page; never guess.\n\n" + text[:8000],
+            system="You extract menu items, extra fees and policies from page text.", schema_hint=LLM_SCHEMA)
+    except Exception:
+        return None
+    if not isinstance(out, dict):
+        return None
+    items = []
+    for it in out.get("items") or []:
+        try:
+            price, name = float(it["price"]), str(it["product"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not (0 < price < 200) or not any(f in text for f in (f"{price:.2f}", f"{price:g}")):
+            continue                                   # price not on the page -> reject
+        size = _num(it.get("size_oz"))
+        items.append(_make_item(name, price, size))
+    clean = lambda xs: [str(x).strip() for x in (xs or []) if isinstance(x, (str, int, float)) and str(x).strip()]
+    return items, clean(out.get("fees")), clean(out.get("policies"))
+
+
 def extract_items(text: str, html: str = "") -> dict:
     items, fees, policies = _from_attributes(html)
     if not items:
         items, text_fees = _from_text(text)
         fees = fees or text_fees
-    # (step 7: if still no items and GEMINI_API_KEY set -> ask Gemini with a strict JSON schema)
+    if not items:
+        got = _from_llm(text)
+        if got:
+            items, fees, policies = got[0], fees or got[1], policies or got[2]
     return {"items": items, "fees": fees, "policies": policies}

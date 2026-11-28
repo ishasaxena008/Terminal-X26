@@ -202,3 +202,29 @@ def test_nimble_used_for_real_urls_and_falls_back(monkeypatch):
     monkeypatch.setenv("NIMBLE_API_KEY", "")
     assert asyncio.run(fetch.fetch_page("https://example-cafe.com/menu"))["source"] == "httpx"
 
+
+
+# ---------- Gemini last-resort extraction (mocked) ----------
+def test_gemini_fallback_only_when_nothing_else_works_and_rejects_invented_prices(monkeypatch):
+    from app import llm
+    text = "Our menu\nHouse blend, big cup .... 3.80\nOat flat white 5.20\n"   # no $ signs: regexes find nothing
+    monkeypatch.setattr(llm, "available", lambda: True)
+    monkeypatch.setattr(llm, "generate_json", lambda *a, **k: {
+        "items": [{"product": "Flat White", "price": 5.20, "size_oz": None},
+                  {"product": "Drip", "price": 3.80, "size_oz": 12},
+                  {"product": "Invented Latte", "price": 9.99, "size_oz": 12}],      # not on the page
+        "fees": ["Delivery fee $2"], "policies": []})
+    d = extract_items(text, "")
+    assert [(i["product"], i["price"]) for i in d["items"]] == [("Flat White", 5.2), ("Drip Coffee", 3.8)]
+    assert d["fees"] == ["Delivery fee $2"]
+
+    # a page the normal path can read never calls the LLM
+    monkeypatch.setattr(llm, "generate_json", lambda *a, **k: pytest.fail("LLM should not be called"))
+    html = (FX / "daily_grind_base.html").read_text()
+    assert len(extract_items(html_to_text(html), html)["items"]) == 8
+
+
+def test_gemini_fallback_without_key_returns_nothing(monkeypatch):
+    from app import llm
+    monkeypatch.setattr(llm, "available", lambda: False)
+    assert extract_items("Some words with no prices at all", "")["items"] == []
