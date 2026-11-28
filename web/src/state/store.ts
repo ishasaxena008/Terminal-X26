@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type {
   AnswerOut, ChangeOut, Competitor, HoverContext, InsightOut, OurMenuItem, PriceGrid,
-  ResearchCard, Signal, StateOut, ThreatOut,
+  Business, ContactOut, QueryOut, ResearchCard, SetupState, Signal, StateOut, ThreatOut,
 } from '@/lib/types'
 
 /**
@@ -25,6 +25,24 @@ export interface Mention { entity: string; source: string; at: string }
 export interface AnswerBubble extends AnswerOut { id: number; question?: string; rings: string[] }
 
 export type Mode = 'connecting' | 'live' | 'mock'
+
+/** One typed question and its result, newest first. Kept in localStorage. */
+export interface QueryEntry { id: number; text: string; status: 'pending' | 'done' | 'failed'; result?: QueryOut; at: string }
+const QUERY_KEY = 'sg-queries'
+/** Answers belong to one business: switching business (or old demo data) must not show stale answers. */
+let queryOwner = ''
+const ownerOf = (b: Business | null | undefined) => (b ? (b.website || b.name || '').toLowerCase() : '')
+function loadQueries(owner: string): QueryEntry[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(QUERY_KEY) || 'null') as { owner?: string; items?: QueryEntry[] } | null
+    if (!raw || Array.isArray(raw) || raw.owner !== owner || !Array.isArray(raw.items)) return []
+    return raw.items.filter((x) => x.status === 'done').slice(0, 30)
+  } catch { return [] }
+}
+export function saveQueries(q: QueryEntry[]) {
+  const items = q.filter((x) => x.status === 'done').slice(0, 30)
+  try { localStorage.setItem(QUERY_KEY, JSON.stringify({ owner: queryOwner, items })) } catch { /* quota */ }
+}
 
 interface Store {
   mode: Mode
@@ -63,6 +81,18 @@ interface Store {
   debugOpen: boolean
   /** last approved action id, for the green "approved" state */
   justApproved: number | null
+  queries: QueryEntry[]
+  business: Business | null
+  setup: SetupState
+  contacts: ContactOut[]
+  emailProvider: 'brevo' | 'smtp' | null
+  emailFrom: string | null
+  /** the Email settings dialog */
+  settingsOpen: boolean
+  /** the owner went back to change their website (setup screen over an existing business) */
+  setupOpen: boolean
+  /** id of the email being reviewed in the dialog */
+  emailOpen: number | null
 }
 
 export const useStore = create<Store>(() => ({
@@ -84,12 +114,35 @@ export const useStore = create<Store>(() => ({
   muted: localStorage.getItem('sg-muted') === '1',
   debugOpen: false,
   justApproved: null,
+  queries: [],
+  business: null,
+  setup: { running: false, steps: [], error: null },
+  contacts: [],
+  emailProvider: null,
+  emailFrom: null,
+  settingsOpen: false,
+  setupOpen: false,
+  emailOpen: null,
 }))
 
 export const set = useStore.setState
+
+/** Home: the dashboard as it first opens. Closes setup and dialogs, clears filters and answers. */
+export function goHome() {
+  useStore.setState({
+    setupOpen: false, emailOpen: null, settingsOpen: false, answer: null, askPending: null, highlight: null,
+    view: DEFAULT_VIEW, viewHistory: [],
+  })
+  document.querySelectorAll('[data-scroll-home]').forEach((el) => el.scrollTo({ top: 0, behavior: 'smooth' }))
+}
 export const get = useStore.getState
 
 export function loadState(s: StateOut) {
+  const owner = ownerOf(s.business)
+  if (owner !== queryOwner || !get().loaded) {
+    queryOwner = owner
+    set({ queries: loadQueries(owner), answer: null })
+  }
   set({
     our_menu: s.our_menu ?? [],
     competitors: s.competitors ?? [],
@@ -100,6 +153,11 @@ export function loadState(s: StateOut) {
     research: s.research ?? [],
     listening: !!s.listening,
     last_scan_at: s.last_scan_at ?? null,
+    business: s.business ?? null,
+    setup: s.setup ?? { running: false, steps: [], error: null },
+    contacts: s.contacts ?? [],
+    emailProvider: s.email_provider ?? null,
+    emailFrom: s.email_from ?? null,
     pendingChanges: [],
     mentions: [],
     loaded: true,

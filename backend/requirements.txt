@@ -3,6 +3,7 @@ uvicorn[standard]>=0.27
 sqlmodel==0.0.50          # pinned: needs tz-aware datetimes (use models.utcnow())
 httpx>=0.27
 beautifulsoup4>=4.12
+pypdf>=4.0              # PDF menus
 python-dotenv>=1.0
 pydantic>=2
 google-genai>=1.0

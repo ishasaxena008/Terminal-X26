@@ -3,8 +3,8 @@ import { get } from '@/state/store'
 import { API_BASE, API_TOKEN } from './config'
 import { mock } from './mock/backend'
 import type {
-  ActionOut, AnswerOut, ChangeOut, Competitor, HistorySeries, HoverContext, InsightOut, PriceGrid,
-  ResearchCard, Signal, StateOut, ThreatOut, UiAction,
+  ActionOut, AnswerOut, ContactOut, EmailAccountOut, ChangeOut, Competitor, HistorySeries, HoverContext, InsightOut, PriceGrid,
+  QueryOut, ResearchCard, Signal, StateOut, ThreatOut, UiAction,
 } from './types'
 
 export class ApiError extends Error {
@@ -12,7 +12,7 @@ export class ApiError extends Error {
   constructor(status: number, message: string) { super(message); this.status = status }
 }
 
-async function req<T>(method: 'GET' | 'POST', path: string, body?: unknown, timeoutMs = 10000): Promise<T> {
+async function req<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, timeoutMs = 10000): Promise<T> {
   const ctrl = new AbortController()
   const t = setTimeout(() => ctrl.abort(), timeoutMs)
   try {
@@ -21,7 +21,7 @@ async function req<T>(method: 'GET' | 'POST', path: string, body?: unknown, time
       signal: ctrl.signal,
       headers: {
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(method === 'POST' ? { Authorization: `Bearer ${API_TOKEN}` } : {}),
+        ...(method !== 'GET' ? { Authorization: `Bearer ${API_TOKEN}` } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : method === 'POST' ? '{}' : undefined,
     })
@@ -73,6 +73,22 @@ export const api = {
 
   context: (ctx: HoverContext) => (isMock() ? mock.context() : req<{ ok: boolean }>('POST', '/context', ctx, 3000)),
   ask: (question: string) => (isMock() ? mock.ask({ question }) : req<AnswerOut>('POST', '/ask', { question }, 15000)),
+  /** Set up from the owner's website (and/or name + address). Progress arrives as `setup_progress` events. */
+  setup: (body: { website?: string; name?: string; address?: string }) => req<{ ok: boolean }>('POST', '/setup', body),
+  setupCancel: () => req<{ stopped: boolean }>('POST', '/setup/cancel'),
+  /** Send a reviewed price-request email (never automatic). */
+  contactSend: (id: number, body: { to: string; subject: string; body: string }) => req<ContactOut>('POST', `/contacts/${id}/send`, body, 30000),
+  /** Paste the competitor's reply; the prices in it go into the grid. */
+  contactReply: (id: number, text: string) => req<{ items: { product: string; price: number }[] }>('POST', `/contacts/${id}/reply`, { text }, 30000),
+  emailAccount: () => req<EmailAccountOut>('GET', '/email-account'),
+  /** Checks the login works (sends nothing), then saves it. */
+  emailAccountSave: (body: { email: string; password: string; provider?: 'smtp' | 'brevo'; display_name?: string; smtp_host?: string; smtp_port?: number }) =>
+    req<EmailAccountOut>('POST', '/email-account', body, 30000),
+  emailAccountTest: () => req<{ ok: boolean; to: string }>('POST', '/email-account/test', undefined, 30000),
+  emailAccountDelete: () => req<{ ok: boolean }>('DELETE', '/email-account'),
+  emailAccountGuess: (email: string) => req<{ smtp_host: string | null; smtp_port: number | null; help_url: string | null }>('GET', `/email-account/guess?email=${encodeURIComponent(email)}`),
+  /** Type-anything: a website to track, our prices, "research X", or a question. Live backend only. */
+  query: (text: string) => req<QueryOut>('POST', '/query', { text }, 60000),
   ui: (command: string) => (isMock() ? mock.ui({ command }) : req<UiAction>('POST', '/ui', { command })),
   mentions: (text: string, source: 'listen' | 'dictation' | 'debug') =>
     isMock() ? mock.mentions({ text, source }) : req<{ entities: string[] }>('POST', '/mentions', { text, source }),

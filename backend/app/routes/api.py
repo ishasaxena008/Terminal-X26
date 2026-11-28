@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from sqlmodel import Session, select
 
 from .. import brain, engine, events, listen, schemas, seed, state
-from ..config import API_TOKEN, DEMO_SITE_URL
+from ..config import SEED_DEMO, API_TOKEN, DEMO_SITE_URL
 from ..db import get_session, wipe_db
 from ..events import emit
 from ..models import Change, Competitor, Insight, ResearchCard, Signal, Threat, utcnow
@@ -192,6 +192,152 @@ def ask(body: schemas.AskIn, session: Session = Depends(get_session)):
     return out
 
 
+@router.post("/setup", dependencies=auth)
+async def setup(body: schemas.SetupIn):
+    """Set up from the owner's website (and/or name + address): find nearby competitors. Runs in the
+    background; progress arrives as `setup_progress` events, then `state_reset`. See app/discover.py."""
+    from .. import discover
+    if state.setup.get("running"):
+        raise HTTPException(409, "setup is already running")
+    if not (body.website or body.address or body.name):
+        raise HTTPException(422, "give a website, or a business name and address")
+    state.setup = {"running": True, "steps": [], "error": None}
+    discover.start(body.website, body.name, body.address)
+    return {"ok": True}
+
+
+@router.post("/setup/cancel", dependencies=auth)
+def setup_cancel():
+    from .. import discover
+    return {"stopped": discover.cancel()}
+
+
+@router.post("/contacts/{cid}/send", dependencies=auth)
+async def contact_send(cid: int, body: schemas.ContactSendIn, session: Session = Depends(get_session)):
+    """Send the price-request email the owner reviewed. Never called automatically."""
+    from .. import contact
+    from ..models import ContactRequest
+    req = session.get(ContactRequest, cid)
+    if not req:
+        raise HTTPException(404, "no such email")
+    if not body.to or "@" not in body.to:
+        raise HTTPException(422, "add their email address first")
+    req = await contact.send(session, req, body.to, body.subject, body.body)
+    emit_contacts(session)
+    if req.status == "failed":
+        raise HTTPException(502, req.error or "sending failed")
+    return schemas.contact_out(session, req)
+
+
+@router.post("/contacts/{cid}/reply", dependencies=auth)
+def contact_reply(cid: int, body: schemas.QueryIn, session: Session = Depends(get_session)):
+    """The owner pastes the competitor's reply; prices in it go into the grid."""
+    from .. import contact
+    from ..models import ContactRequest
+    req = session.get(ContactRequest, cid)
+    if not req:
+        raise HTTPException(404, "no such email")
+    items = contact.record_reply(session, req, body.text)
+    if not items:
+        raise HTTPException(422, "I couldn't find prices in that. Try lines like “latte $4.50”.")
+    events.emit("state_reset", {})
+    return {"items": items}
+
+
+@router.get("/email-account")
+def email_account_get():
+    """Which account price-request emails are sent from. Never includes the password."""
+    from .. import mailer
+    return mailer_out(mailer.account())
+
+
+@router.post("/email-account", dependencies=auth)
+async def email_account_save(body: schemas.EmailAccountIn, session: Session = Depends(get_session)):
+    """Save the owner's email login after checking it works (no email is sent)."""
+    from .. import mailer
+    from ..models import EmailAccount
+    email = body.email.strip()
+    if "@" not in email:
+        raise HTTPException(422, "That doesn't look like an email address.")
+    if body.provider == "brevo":
+        acct = mailer.Account("brevo", email, body.display_name, secret=body.password.strip())
+    else:
+        host, port = body.smtp_host, body.smtp_port
+        if not host:
+            guess = mailer.guess_smtp(email)
+            if not guess:
+                raise HTTPException(422, "I don't know the mail server for that address. Add the SMTP server and port.")
+            host, port = guess
+        acct = mailer.Account("smtp", email, body.display_name, host.strip(), int(port or 587),
+                              (body.smtp_user or email).strip(), body.password.replace(" ", "") if "gmail" in host else body.password)
+    try:
+        await mailer.verify(acct)
+    except Exception as e:
+        raise HTTPException(400, str(e))
+    from ..models import utcnow
+    session.execute(EmailAccount.__table__.delete())  # one account
+    session.add(EmailAccount(provider=acct.provider, email=acct.email, display_name=acct.name,
+                             smtp_host=acct.host, smtp_port=acct.port, smtp_user=acct.user, secret=acct.secret,
+                             verified_at=utcnow()))
+    session.commit()
+    events.emit("state_reset", {})
+    return mailer_out(mailer.account())
+
+
+@router.post("/email-account/test", dependencies=auth)
+async def email_account_test():
+    """Send a test email to the owner's own address."""
+    from .. import business, mailer
+    a = mailer.account()
+    if not a:
+        raise HTTPException(400, "No email account set up yet.")
+    try:
+        await mailer.send(a.email, "SignalGrid test email",
+                          "This is a test from SignalGrid. Price requests to competitors will be sent from this "
+                          "address, and their replies will come back here.", from_name=business.our_name())
+    except Exception as e:
+        raise HTTPException(502, str(e))
+    return {"ok": True, "to": a.email}
+
+
+@router.delete("/email-account", dependencies=auth)
+def email_account_delete(session: Session = Depends(get_session)):
+    from ..models import EmailAccount
+    session.execute(EmailAccount.__table__.delete())
+    session.commit()
+    events.emit("state_reset", {})
+    return {"ok": True}
+
+
+def mailer_out(a) -> dict:
+    from .. import mailer
+    if a is None:
+        return {"configured": False, "provider": None, "email": None, "display_name": None, "smtp_host": None,
+                "smtp_port": None}
+    return {"configured": True, "provider": a.provider, "email": a.email, "display_name": a.name,
+            "smtp_host": a.host, "smtp_port": a.port, "help_url": mailer.APP_PASSWORD_HELP.get(a.host or "")}
+
+
+@router.get("/email-account/guess")
+def email_account_guess(email: str):
+    """Mail server + app-password help page for an address (so the form can fill itself in)."""
+    from .. import mailer
+    g = mailer.guess_smtp(email)
+    return {"smtp_host": g[0] if g else None, "smtp_port": g[1] if g else None,
+            "help_url": mailer.APP_PASSWORD_HELP.get(g[0]) if g else None}
+
+
+def emit_contacts(session: Session) -> None:
+    events.emit("state_reset", {})
+
+
+@router.post("/query", dependencies=auth)
+async def query(body: schemas.QueryIn, session: Session = Depends(get_session)):
+    """The type-anything box: a website, our prices, "research X", or a question. See app/query.py."""
+    from .. import query as q
+    return await q.run(session, body.text)
+
+
 @router.post("/ui", dependencies=auth)
 def ui(body: schemas.UiIn):
     out = brain.parse_ui_command(body.command) or {}
@@ -223,7 +369,11 @@ def reset(session: Session = Depends(get_session)):
     except Exception:
         pass
     wipe_db(session)
-    seed.seed(session)
+    if SEED_DEMO:
+        seed.seed(session)
+    from .. import business
+    business.load(session)
+    state.setup = {"running": False, "steps": [], "error": None}
     state.reset()
     emit("listening", {"on": False})
     emit("state_reset", {})

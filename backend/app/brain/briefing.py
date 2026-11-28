@@ -20,6 +20,7 @@ from .compat import (
     utc_now,
 )
 from .llm import call_claude_json
+from ..business import our_name
 
 
 def _split_sentences(text: str) -> list[str]:
@@ -229,7 +230,7 @@ def _claude_briefing(data: dict[str, Any]) -> list[str] | None:
     }
 
     system_prompt = (
-        "You are SignalGrid delivering a brief spoken morning update for Priya's Café. "
+        f"You are SignalGrid delivering a brief spoken morning update for {our_name()}. "
         "Use ONLY the provided JSON data — never invent prices, numbers, or causes. "
         "Write 3 to 5 crisp, natural spoken-style sentences summarizing the last 24 hours and any threat score changes. "
         'Return strict JSON: {"sentences": ["Sentence 1.", "Sentence 2.", "Sentence 3."]}.'

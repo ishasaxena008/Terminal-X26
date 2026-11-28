@@ -1,23 +1,21 @@
 import { useStore } from '@/state/store'
 
+/** Live data only: when the backend isn't reachable, say so plainly and how to start it. */
 export function OfflineBanner() {
   const mode = useStore((s) => s.mode)
   const online = useStore((s) => s.backendOnline)
   const ws = useStore((s) => s.wsConnected)
-  if (mode === 'connecting') return null
-  if (mode === 'mock') {
+  const loaded = useStore((s) => s.loaded)
+  if (mode === 'connecting' || mode === 'mock') return null
+  if (!online) {
     return (
-      <div className="border-b border-amber/30 bg-amber/10 px-6 py-1.5 text-sm text-amber">
-        Backend offline: showing demo fixtures. It will switch to live data automatically. Press <kbd className="rounded bg-black/30 px-1">Ctrl</kbd>+<kbd className="rounded bg-black/30 px-1">Shift</kbd>+<kbd className="rounded bg-black/30 px-1">D</kbd> to drive the demo.
+      <div className="border-b border-danger/20 bg-danger-soft px-5 py-2 text-[0.88rem] text-danger" role="status">
+        {loaded ? 'Lost the connection to the SignalGrid server. Retrying…' : (
+          <>Can’t reach the SignalGrid server. Start it with <code className="rounded bg-panel px-1.5 py-0.5 font-mono text-[0.8rem] text-ink">make dev</code> and this page connects on its own.</>
+        )}
       </div>
     )
   }
-  if (!online || !ws) {
-    return (
-      <div className="border-b border-danger/30 bg-danger/10 px-6 py-1.5 text-sm text-danger">
-        {online ? 'Live updates disconnected. Reconnecting…' : 'Backend offline. Retrying…'}
-      </div>
-    )
-  }
+  if (!ws) return <div className="border-b border-line bg-panel-2 px-5 py-1.5 text-[0.85rem] text-ink-2" role="status">Live updates paused. Reconnecting…</div>
   return null
 }

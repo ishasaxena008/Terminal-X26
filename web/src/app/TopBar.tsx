@@ -1,20 +1,16 @@
+import { ArrowLeft, House, Mail, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { timeAgo } from '@/lib/format'
 import { setMuted } from '@/lib/speech'
 import { cx } from '@/lib/ui'
-import { useStore } from '@/state/store'
-import { ListeningPill } from './slots'
+import { goHome, set, useStore } from '@/state/store'
+import { ListenButton } from '@/features/insights/ListenButton'
 
-function Radar() {
+function Mark() {
   return (
-    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden>
-      <circle cx="16" cy="16" r="13" fill="none" stroke="#22D3EE" strokeWidth="1.5" opacity=".35" />
-      <circle cx="16" cy="16" r="7" fill="none" stroke="#22D3EE" strokeWidth="1.5" opacity=".7" />
-      <g style={{ transformOrigin: '16px 16px', animation: 'spin 4s linear infinite' }}>
-        <path d="M16 16 L27 9" stroke="#22D3EE" strokeWidth="2.5" strokeLinecap="round" />
-      </g>
-      <circle cx="16" cy="16" r="2.2" fill="#22D3EE" />
-      <style>{'@keyframes spin{to{transform:rotate(360deg)}}'}</style>
+    <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden>
+      <rect width="32" height="32" rx="7" fill="currentColor" />
+      <path d="M9 21.5h3.5v-6H9zM14.25 21.5h3.5v-11h-3.5zM19.5 21.5H23V13h-3.5z" fill="var(--color-bg)" />
     </svg>
   )
 }
@@ -25,30 +21,83 @@ export function TopBar() {
   const scanning = useStore((s) => Object.values(s.scanning).some(Boolean))
   const muted = useStore((s) => s.muted)
   const mode = useStore((s) => s.mode)
+  const online = useStore((s) => s.backendOnline)
+  const biz = useStore((s) => s.business)
+  const emailFrom = useStore((s) => s.emailFrom)
+  const atHome = useStore((s) => !s.setupOpen && !s.view.competitor && !s.view.compare && !s.view.fullscreen)
   const [, tick] = useState(0)
-  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t) }, [])
+  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 15000); return () => clearInterval(t) }, [])
+
+  const n = competitors.length
+  const status = !online && mode !== 'mock'
+    ? 'Not connected'
+    : scanning
+      ? 'Checking competitor sites…'
+      : n === 0
+        ? 'No competitors tracked yet'
+        : `Watching ${n} competitor${n === 1 ? '' : 's'} · checked ${timeAgo(last)}`
 
   return (
-    <header className="flex items-center gap-5 border-b border-line bg-bg/90 px-6 py-3 backdrop-blur">
-      <div className="flex items-center gap-2.5">
-        <Radar />
-        <span className="text-2xl font-bold tracking-tight">SignalGrid</span>
-        <span className="text-2xl font-light text-ink-3">·</span>
-        <span className="text-2xl font-medium text-ink-2">Priya’s Café</span>
+    <header className="flex h-14 shrink-0 items-center gap-4 border-b border-line bg-bg px-5">
+      <button
+        onClick={goHome}
+        title="Home"
+        className="-ml-1.5 flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1 text-ink transition-colors duration-150 hover:bg-ink/5"
+      >
+        <Mark />
+        <span className="text-[1.05rem] font-semibold tracking-[-0.01em]">SignalGrid</span>
+        {biz && <span className="max-w-[16rem] truncate text-[1.05rem] text-ink-3">/ {biz.name}</span>}
+      </button>
+      {biz && (
+        <button
+          onClick={goHome}
+          aria-current={atHome ? 'page' : undefined}
+          className={cx(
+            'flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm transition-colors duration-150',
+            atHome ? 'text-ink' : 'text-ink-2 hover:bg-ink/5 hover:text-ink',
+          )}
+        >
+          <House size={16} strokeWidth={1.75} aria-hidden /> Home
+        </button>
+      )}
+      <div className="flex items-center gap-2 text-sm text-ink-2">
+        <span
+          aria-hidden
+          className={cx('h-1.5 w-1.5 rounded-full', !online && mode !== 'mock' ? 'bg-danger' : scanning ? 'animate-pulse-dot bg-accent' : 'bg-green')}
+        />
+        {status}
       </div>
-      <div className="flex items-center gap-2 text-base text-ink-2">
-        <span className={cx('h-2 w-2 rounded-full', scanning ? 'animate-pulse-dot bg-accent' : 'bg-green')} />
-        Watching {competitors.length || '–'} competitors · {scanning ? 'scanning now…' : `last scan ${timeAgo(last)}`}
-      </div>
-      <div className="ml-auto flex items-center gap-3">
-        {mode === 'mock' && <span className="rounded-md border border-amber/40 px-2 py-0.5 text-xs font-semibold text-amber">MOCK DATA</span>}
-        <ListeningPill />
+      <div className="ml-auto flex items-center gap-1.5">
+        {biz && (
+          <button
+            onClick={() => set({ setupOpen: true })}
+            title={`Change the website or address${biz.website ? ` (now ${biz.website})` : ''}`}
+            className="hidden h-9 max-w-[20rem] cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm text-ink-2 transition-colors duration-150 hover:bg-ink/5 hover:text-ink lg:flex"
+          >
+            <ArrowLeft size={15} strokeWidth={1.75} aria-hidden className="shrink-0" />
+            <span className="truncate">{biz.website?.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') ?? biz.address ?? 'Change'}</span>
+            <span className="shrink-0 text-ink-3">· Change</span>
+          </button>
+        )}
+        {mode === 'mock' && <span className="rounded-md bg-amber-soft px-2 py-0.5 text-xs font-medium text-amber">Sample data</span>}
+        <button
+          onClick={() => set({ settingsOpen: true })}
+          title={emailFrom ? `Price requests are sent from ${emailFrom}` : 'Set up the email account price requests are sent from'}
+          className="flex h-9 max-w-[16rem] cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm text-ink-2 transition-colors duration-150 hover:bg-ink/5 hover:text-ink"
+        >
+          <Mail size={16} strokeWidth={1.75} aria-hidden className="shrink-0" />
+          <span className="truncate">{emailFrom ?? 'Email'}</span>
+          {!emailFrom && <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber" />}
+        </button>
+        <ListenButton />
         <button
           onClick={() => setMuted(!muted)}
-          title={muted ? 'Unmute spoken updates' : 'Mute spoken updates'}
-          className="cursor-pointer rounded-full border border-line-2 px-3 py-1 text-sm text-ink-2 hover:text-ink"
+          aria-pressed={!muted}
+          title={muted ? 'Read updates aloud' : 'Stop reading updates aloud'}
+          className="flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm text-ink-2 transition-colors duration-150 hover:bg-ink/5 hover:text-ink"
         >
-          {muted ? '🔇 Muted' : '🔊 Voice'}
+          {muted ? <VolumeX size={16} strokeWidth={1.75} aria-hidden /> : <Volume2 size={16} strokeWidth={1.75} aria-hidden />}
+          {muted ? 'Muted' : 'Speak'}
         </button>
       </div>
     </header>

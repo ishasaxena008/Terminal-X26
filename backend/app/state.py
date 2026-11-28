@@ -6,6 +6,7 @@ _lock = threading.Lock()
 hover: Optional[dict] = None        # latest HoverContext
 prev_hover: Optional[dict] = None   # the one before it (for "compare these")
 listening: bool = False
+setup: dict = {"running": False, "steps": [], "error": None}   # progress of app/discover.py
 
 
 def push_hover(ctx: dict) -> None:

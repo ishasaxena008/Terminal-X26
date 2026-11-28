@@ -9,12 +9,12 @@ export interface Competitor {
   id: number
   name: string
   slug: string
-  kind: 'web' | 'phone' | 'seeded'
+  kind: 'web' | 'phone' | 'seeded' | 'listed'
   url: string | null
   phone: string | null
   distance_m: number | null
   last_checked_at: string | null
-  status: 'ok' | 'error' | 'checking'
+  status: 'ok' | 'error' | 'checking' | 'no_prices'
 }
 
 export interface OurMenuItem { id: number; product: string; price: number; size_oz: number | null }
@@ -108,6 +108,20 @@ export interface ResearchCard {
   created_at: string
 }
 
+export interface QuerySource { label: string; url?: string | null }
+/** POST /api/query: the type-anything box (see backend/app/query.py). */
+export interface QueryOut {
+  kind: 'answer' | 'tracked' | 'menu' | 'research' | 'error'
+  text: string
+  bullets: string[]
+  sources: QuerySource[]
+  question: string
+  at: string
+  competitor?: string
+  research?: string[]
+  offline?: boolean
+}
+
 export interface AnswerOut { answer: string; sources: Source[]; anchor: string | null }
 
 export type UiActionName = 'filter' | 'zoom' | 'compare' | 'open' | 'back' | 'fullscreen' | 'highlight'
@@ -123,6 +137,35 @@ export interface StateOut {
   research: ResearchCard[]
   listening: boolean
   last_scan_at: string | null
+  business?: Business | null
+  setup?: SetupState
+  contacts?: ContactOut[]
+  email_provider?: 'brevo' | 'smtp' | null
+  email_from?: string | null
+}
+
+/** Where price-request emails are sent from. Never includes the password. */
+export interface EmailAccountOut {
+  configured: boolean; provider: 'smtp' | 'brevo' | null; email: string | null; display_name: string | null
+  smtp_host: string | null; smtp_port: number | null; help_url?: string | null
+}
+
+/** A drafted email asking a competitor for prices (backend/app/contact.py). Sent only on the owner's click. */
+export interface ContactOut {
+  id: number; competitor_slug: string | null; competitor_name: string | null
+  to: string | null; subject: string; body: string
+  status: 'no_email' | 'draft' | 'sent' | 'failed' | 'replied'; error: string | null; sent_at: string | null
+}
+
+/** The owner's business, set up from their website (backend/app/discover.py). */
+export interface Business {
+  name: string; website: string | null; address: string | null
+  lat: number | null; lng: number | null; category: string; radius_m: number
+}
+export interface SetupStep { key: string; status: 'running' | 'done' | 'failed'; text: string }
+export interface SetupState {
+  running: boolean; steps: SetupStep[]; error: string | null
+  input?: { website?: string | null; name?: string | null; address?: string | null }
 }
 
 export interface HistorySeries { competitor: string; product: string; points: { at: string; price: number }[] }
@@ -144,6 +187,7 @@ export interface EventMap {
   answer: AnswerOut
   ui_action: UiAction
   listening: { on: boolean }
+  setup_progress: SetupState
   voice_command: { tool: string; text: string; at: string }
   speak: { text: string }
   error: { where: string; message: string }

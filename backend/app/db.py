@@ -28,9 +28,14 @@ def init_db() -> None:
     SQLModel.metadata.create_all(engine)
 
 
+KEEP_ON_WIPE = {"emailaccount"}   # the owner's email login survives "Change business" and reset
+
+
 def wipe_db(session: Session) -> None:
     """Delete every row (faster and safer than drop/create while the watcher runs)."""
     for table in reversed(SQLModel.metadata.sorted_tables):
+        if table.name in KEEP_ON_WIPE:
+            continue
         session.execute(table.delete())
     session.commit()
 

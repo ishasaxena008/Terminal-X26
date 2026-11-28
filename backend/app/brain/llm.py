@@ -1,44 +1,27 @@
-"""Anthropic Claude wrapper for Person 3 (`backend/app/brain/`).
+"""LLM helper for the brain (`backend/app/brain/`).
 
-Rules from the SignalGrid spec:
-- Use the Anthropic SDK with `ANTHROPIC_MODEL` (default `claude-haiku-5-5`).
-- Enforce a strict 6-second timeout.
-- Every caller has a deterministic template fallback when no key is set,
-  the SDK is unavailable, or the call times out / errors.
+Function names say "claude" for history, but every call goes through the shared Google Gemini
+wrapper `app.llm` (the project uses Gemini, not Anthropic). Every caller keeps a deterministic
+template fallback: these return None when there is no key, or on timeout / error.
 """
 
 from __future__ import annotations
 
 import json
-import os
 import re
 from typing import Any
 
-DEFAULT_MODEL = "claude-haiku-5-5"
-DEFAULT_TIMEOUT_SECONDS = 6.0
+from .. import llm as _llm
 
-try:
-    import anthropic as _anthropic
-except ImportError:  # pragma: no cover - optional in offline unit tests
-    _anthropic = None
+DEFAULT_TIMEOUT_SECONDS = 10.0
 
 
 def get_model_name() -> str:
-    return os.getenv("ANTHROPIC_MODEL", "").strip() or DEFAULT_MODEL
+    return _llm.model_name()
 
 
 def is_llm_available() -> bool:
-    return bool(os.getenv("ANTHROPIC_API_KEY", "").strip()) and _anthropic is not None
-
-
-def _get_client(timeout: float = DEFAULT_TIMEOUT_SECONDS) -> Any | None:
-    api_key = os.getenv("ANTHROPIC_API_KEY", "").strip()
-    if not api_key or _anthropic is None:
-        return None
-    try:
-        return _anthropic.Anthropic(api_key=api_key, timeout=timeout, max_retries=0)
-    except Exception:
-        return None
+    return _llm.available()
 
 
 def call_claude_text(
@@ -48,29 +31,11 @@ def call_claude_text(
     max_tokens: int = 300,
     temperature: float = 0.2,
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
+    json_mode: bool = False,
 ) -> str | None:
-    """Call Claude and return plain text, or None on any failure / missing key."""
-    client = _get_client(timeout=timeout)
-    if client is None:
-        return None
-    try:
-        resp = client.messages.create(
-            model=get_model_name(),
-            max_tokens=max_tokens,
-            temperature=temperature,
-            system=system_prompt,
-            messages=[{"role": "user", "content": user_prompt}],
-            timeout=timeout,
-        )
-        parts: list[str] = []
-        for block in getattr(resp, "content", []) or []:
-            text = getattr(block, "text", None)
-            if isinstance(text, str):
-                parts.append(text)
-        result = "".join(parts).strip()
-        return result or None
-    except Exception:
-        return None
+    """Return plain text from Gemini, or None on any failure / missing key."""
+    return _llm.generate(user_prompt, system=system_prompt, json_mode=json_mode,
+                         temperature=temperature, timeout=timeout, max_tokens=max_tokens)
 
 
 def _extract_json_block(raw: str) -> Any | None:
@@ -108,6 +73,7 @@ def call_claude_json(
         max_tokens=max_tokens,
         temperature=temperature,
         timeout=timeout,
+        json_mode=True,
     )
     if not raw:
         return None
