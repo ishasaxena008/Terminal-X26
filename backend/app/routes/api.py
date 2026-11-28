@@ -6,6 +6,7 @@ Routes only emit `voice_command` (for X-Source: voiceos) and `state_reset`.
 import asyncio
 import json
 import re
+import threading
 from typing import Optional
 
 import httpx
@@ -215,11 +216,13 @@ def set_listen(body: schemas.ListenIn):
 
 @router.post("/reset", dependencies=auth)
 def reset(session: Session = Depends(get_session)):
-    # best effort: put the demo sites back to their base menus too
-    try:
-        httpx.post(f"{DEMO_SITE_URL}/api/reset", timeout=2)
-    except Exception:
-        pass
+    # best effort, in the background: put the demo sites back to their base menus too
+    def _reset_demo_sites():
+        try:
+            httpx.post(f"{DEMO_SITE_URL}/api/reset", timeout=3)
+        except Exception:
+            pass
+    threading.Thread(target=_reset_demo_sites, daemon=True).start()
     wipe_db(session)
     seed.seed(session)
     state.reset()

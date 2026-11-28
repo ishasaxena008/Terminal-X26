@@ -10,7 +10,7 @@ Persons 2/3/6: when you emit an event, build the payload with these so the front
     emit("research_ready", schemas.research_out(card))
     emit("signal", schemas.signal_out(session, signal))
 """
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Literal, Optional
 
 from pydantic import BaseModel
@@ -76,8 +76,9 @@ class EmitIn(BaseModel):
 def iso(dt: Optional[datetime]) -> Optional[str]:
     if dt is None:
         return None
-    s = dt.isoformat()
-    return s if dt.tzinfo else s + "Z"
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt.isoformat() + "Z"
 
 
 def _comps(session: Session) -> dict[int, Competitor]:

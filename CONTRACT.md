@@ -20,6 +20,9 @@ of it. If this file and the plan disagree, this file wins. Ask Person 1 for chan
 | reset demo | `make reset` | `python scripts/reset.py` |
 | tests | `make test` | `cd backend && python -m pytest -q tests` |
 
+Windows tip: if `pip install` fails with odd `ModuleNotFoundError`s inside a venv, the path is too long.
+Put the venv somewhere short, e.g. `python -m venv %USERPROFILE%\.venvs\signalgrid`.
+
 Copy `.env.example` to `.env` at the repo root (the backend and Vite both read it from there).
 The web dev server proxies `/api` and `/ws` to :8000, so other laptops open `http://<demo-machine-LAN-IP>:5173`.
 
@@ -37,6 +40,8 @@ The web dev server proxies `/api` and `/ws` to :8000, so other laptops open `htt
   - `ui_action highlight {competitor, product}` on every **high** `change_detected`
   - `prices_updated` ~0.3s after a `scan_finished` with `changes > 0`
 - **Sessions:** a route's session closes when the route returns. Background tasks use `with app.db.session_scope() as s:`.
+- **Datetimes:** always `from app.models import utcnow` (timezone-aware UTC). `sqlmodel==0.0.50` (pinned)
+  **rejects naive datetimes**, so `datetime.utcnow()` will crash on insert.
 - **JSON columns:** reassign them (`snap.items = [...]`); in-place mutation isn't saved.
 
 ## 4. Extra WebSocket events

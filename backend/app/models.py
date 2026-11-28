@@ -1,6 +1,6 @@
 """Data model (CONTRACT §C.5). Owner: Person 1.
 
-Timestamps are naive UTC datetimes in the DB (use `utcnow()`); schemas.iso() renders them as ISO-8601 with "Z".
+Timestamps are timezone-aware UTC (use `utcnow()`, never datetime.utcnow()); schemas.iso() renders "...Z".
 JSON columns: REASSIGN the value (x.items = [...]) instead of mutating in place, or the change is not saved.
 """
 from datetime import datetime, timezone
@@ -11,7 +11,8 @@ from sqlmodel import Field, SQLModel
 
 
 def utcnow() -> datetime:
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    """Timezone-aware UTC now. sqlmodel>=0.0.50 rejects naive datetimes, so ALWAYS use this."""
+    return datetime.now(timezone.utc)
 
 
 def _json_list():

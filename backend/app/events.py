@@ -12,7 +12,7 @@ import json
 import logging
 import time
 from collections import deque
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Callable
 
 from fastapi import WebSocket, WebSocketDisconnect
@@ -29,8 +29,9 @@ recent: deque = deque(maxlen=300)
 
 
 def _iso(dt: datetime) -> str:
-    s = dt.isoformat()
-    return s if dt.tzinfo else s + "Z"
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt.isoformat() + "Z"
 
 
 def encode(payload: Any) -> Any:
@@ -99,7 +100,7 @@ async def _broadcaster() -> None:
 async def _heartbeat() -> None:
     while True:
         await asyncio.sleep(20)
-        emit("heartbeat", {"at": _iso(datetime.utcnow()), "clients": len(_clients)})
+        emit("heartbeat", {"at": _iso(datetime.now(timezone.utc)), "clients": len(_clients)})
 
 
 async def start() -> None:
