@@ -19,7 +19,14 @@ function typing(t: EventTarget | null) {
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
 }
 
+// "show me X over the last month", "go back", "full screen the chart", "compare these" drive the dashboard
+const UI_COMMAND = /^(please\s+)?(show( me)?|go back|back|undo|full ?screen|exit full ?screen|zoom|compare|filter|open|close)\b/i
+
 function ask(q: string) {
+  if (UI_COMMAND.test(q.trim())) {
+    api.ui(q).catch(() => toast('Couldn’t change the view. Is the backend running?', 'error'))
+    return
+  }
   startAsk(q)
   api.ask(q).catch(() => { set({ askPending: null }); toast('Couldn’t get an answer. Is the backend running?', 'error') })
 }
