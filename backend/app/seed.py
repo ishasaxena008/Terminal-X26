@@ -37,6 +37,13 @@ def seed(session: Session) -> None:
     extra = _load("seed_content.json")
     now = utcnow()
 
+    # the demo business itself, so the dashboard opens straight onto the demo (no setup screen)
+    from .config import OUR_LAT, OUR_LNG
+    from .models import Business
+    if session.exec(select(Business)).first() is None:
+        session.add(Business(name=menus["us"].get("name", "Priya's Café"), address="Near Toronto Metropolitan University",
+                             lat=OUR_LAT, lng=OUR_LNG, category="cafe", radius_m=1000))
+
     for it in menus["us"]["items"]:
         session.add(OurMenuItem(product=it["product"], price=it["price"], size_oz=it["size_oz"]))
         for d in range(HISTORY_DAYS, -1, -1):

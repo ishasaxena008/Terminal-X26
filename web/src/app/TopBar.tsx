@@ -1,19 +1,21 @@
-import { ArrowLeft, House, Mail, Volume2, VolumeX } from 'lucide-react'
+import { ArrowLeft, Mail, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { timeAgo } from '@/lib/format'
 import { setMuted } from '@/lib/speech'
 import { cx } from '@/lib/ui'
 import { goHome, set, useStore } from '@/state/store'
 import { ListenButton } from '@/features/insights/ListenButton'
+import { openTab, type Tab, useTab } from './tabs'
 
 function Mark() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden>
-      <rect width="32" height="32" rx="7" fill="currentColor" />
-      <path d="M9 21.5h3.5v-6H9zM14.25 21.5h3.5v-11h-3.5zM19.5 21.5H23V13h-3.5z" fill="var(--color-bg)" />
-    </svg>
-  )
+  return <span aria-hidden className="h-3 w-3 rotate-45 rounded-[3px] bg-[#7FE5B6] ring-1 ring-[#4FC995]" />
 }
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'competitors', label: 'Competitors' },
+  { id: 'research', label: 'Research' },
+]
 
 export function TopBar() {
   const competitors = useStore((s) => s.competitors)
@@ -24,7 +26,8 @@ export function TopBar() {
   const online = useStore((s) => s.backendOnline)
   const biz = useStore((s) => s.business)
   const emailFrom = useStore((s) => s.emailFrom)
-  const atHome = useStore((s) => !s.setupOpen && !s.view.competitor && !s.view.compare && !s.view.fullscreen)
+  const tab = useTab((s) => s.tab)
+  const researchCount = useStore((s) => s.research.length)
   const [, tick] = useState(0)
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 15000); return () => clearInterval(t) }, [])
 
@@ -40,25 +43,33 @@ export function TopBar() {
   return (
     <header className="flex h-14 shrink-0 items-center gap-4 border-b border-line bg-bg px-5">
       <button
-        onClick={goHome}
+        onClick={() => { goHome(); openTab('overview') }}
         title="Home"
         className="-ml-1.5 flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1 text-ink transition-colors duration-150 hover:bg-ink/5"
       >
         <Mark />
-        <span className="text-[1.05rem] font-semibold tracking-[-0.01em]">Watchdog</span>
+        <span className="font-[family-name:var(--font-display)] text-[1.6rem] font-extrabold leading-none tracking-[-0.03em] text-[#1F4E79]">Watchdog</span>
         {biz && <span className="max-w-[16rem] truncate text-[1.05rem] text-ink-3">/ {biz.name}</span>}
       </button>
       {biz && (
-        <button
-          onClick={goHome}
-          aria-current={atHome ? 'page' : undefined}
-          className={cx(
-            'flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm transition-colors duration-150',
-            atHome ? 'text-ink' : 'text-ink-2 hover:bg-ink/5 hover:text-ink',
-          )}
-        >
-          <House size={16} strokeWidth={1.75} aria-hidden /> Home
-        </button>
+        <nav className="flex h-full items-stretch gap-1" aria-label="Pages">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => { if (t.id === 'overview') goHome(); openTab(t.id) }}
+              aria-current={tab === t.id ? 'page' : undefined}
+              className={cx(
+                'flex cursor-pointer items-center gap-1.5 border-b-2 px-3 text-[0.95rem] transition-colors duration-150',
+                tab === t.id ? 'border-[#1F4E79] font-semibold text-[#1F4E79]' : 'border-transparent text-ink-2 hover:text-ink',
+              )}
+            >
+              {t.label}
+              {t.id === 'research' && researchCount > 0 && (
+                <span className="tnum rounded-full bg-[#1F4E79] px-1.5 text-[0.7rem] font-semibold leading-[1.15rem] text-white">{researchCount}</span>
+              )}
+            </button>
+          ))}
+        </nav>
       )}
       <div className="flex items-center gap-2 text-sm text-ink-2">
         <span

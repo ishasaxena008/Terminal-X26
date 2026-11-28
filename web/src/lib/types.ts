@@ -59,6 +59,8 @@ export interface GridCell {
 }
 export interface PriceGrid { products: string[]; columns: GridColumn[]; cells: GridCell[] }
 
+export interface ThreatFactor { key: string; label: string; points: number; max: number; evidence: string; demo?: boolean }
+export interface ThreatBreakdown { slug: string; name: string; distance_m: number | null; score: number; prev_score: number; factors: ThreatFactor[] }
 export interface ThreatOut { slug: string; name: string; score: number; prev_score: number; reason: string; sparkline: number[] }
 
 export interface Source { type: string; id: number | string; label: string }

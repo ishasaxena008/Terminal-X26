@@ -100,16 +100,16 @@ export function AskLayer() {
             animate={{ opacity: 1, filter: 'blur(0px)', x: 0, y: 0 }}
             exit={{ opacity: 0, filter: 'blur(4px)', transition: { duration: 0.15, ease: 'easeOut' } }}
             transition={{ duration: 0.3, ease: 'easeOut' }}
-            className="pointer-events-auto absolute cursor-pointer rounded-xl border border-transparent bg-panel p-4 shadow-[var(--shadow-pop)]"
+            className="pointer-events-auto absolute cursor-pointer rounded-xl bg-[#152A32] p-4 text-white shadow-[0_16px_40px_-8px_rgb(21_42_50/0.45)]"
             style={{ top: bubblePos.top, left: bubblePos.left, width: BUBBLE_W }}
             onClick={() => set({ answer: null })}
           >
-            {answer.question && <p className="mb-1.5 text-[0.85rem] text-ink-3">{answer.question}</p>}
-            <p className="text-[1rem] leading-relaxed text-ink">{answer.answer}</p>
+            {answer.question && <p className="mb-1.5 text-[0.85rem] text-white/65">You asked: “{answer.question}”</p>}
+            <p className="text-[1rem] leading-relaxed text-white">{answer.answer}</p>
             {answer.sources?.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {answer.sources.map((s) => (
-                  <span key={`${s.type}-${s.id}`} title={s.label} className="inline-flex max-w-full items-center rounded-md bg-panel-2 px-1.5 py-0.5 text-[0.75rem] text-ink-2 ring-1 ring-line ring-inset">
+                  <span key={`${s.type}-${s.id}`} title={s.label} className="inline-flex max-w-full items-center rounded-md bg-white/10 px-1.5 py-0.5 text-[0.75rem] text-white/85 ring-1 ring-white/20 ring-inset">
                     <span className="truncate">{s.label}</span>
                   </span>
                 ))}

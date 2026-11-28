@@ -106,6 +106,52 @@ def threats(session: Session = Depends(get_session)):
     return [schemas.threat_out(session, t) for t in rows]
 
 
+@router.get("/threats/{slug}/breakdown")
+def threat_breakdown(slug: str, session: Session = Depends(get_session)):
+    """Why a competitor has its threat score: the same numbers brain.recompute_threats uses, plus evidence."""
+    from ..brain.compat import normalize_product, parse_float
+    from ..brain.threats import compute_threat_breakdown
+    from ..models import Item, OurMenuItem
+
+    comp = schemas.competitor_by_slug(session, slug)
+    if not comp:
+        raise HTTPException(404, f"unknown competitor {slug}")
+    our_prices = {}
+    for m in session.exec(select(OurMenuItem)).all():
+        p, v = normalize_product(m.product), parse_float(m.price)
+        if p and v is not None:
+            our_prices[p] = v
+    items = session.exec(select(Item)).all()
+    changes = session.exec(select(Change)).all()
+    signals = session.exec(select(Signal)).all()
+    b = compute_threat_breakdown(comp, our_prices, items, changes, signals)
+
+    mine = sorted((c for c in changes if c.competitor_id == comp.id), key=lambda c: c.detected_at, reverse=True)
+    drops = [c for c in mine if c.kind == "price_down"][:2]
+    opening = next((s for s in sorted(signals, key=lambda s: s.at, reverse=True)
+                    if s.competitor_id == comp.id and s.type == "opening"), None)
+    shared = len({normalize_product(i.product) for i in items if i.competitor_id == comp.id} & set(our_prices))
+    threat = session.get(Threat, comp.id)
+    return {
+        "slug": comp.slug, "name": comp.name, "distance_m": comp.distance_m,
+        "score": threat.score if threat else b["score"], "prev_score": threat.prev_score if threat else b["score"],
+        "factors": [
+            {"key": "distance", "label": "Distance", "points": b["distance_pts"], "max": 20,
+             "evidence": f"{comp.distance_m} m from you" if comp.distance_m is not None else "Distance unknown"},
+            {"key": "drops", "label": "Price cuts, last 14 days", "points": b["drops_pts"], "max": 20,
+             "evidence": "; ".join(c.summary for c in drops) or "No price cuts in the last 14 days"},
+            {"key": "opening", "label": "New café nearby", "points": b["opening_pts"], "max": 10,
+             "evidence": opening.headline if (opening and b["opening_pts"]) else "No new openings nearby",
+             "demo": bool(opening and opening.demo and b["opening_pts"])},
+            {"key": "gap", "label": "Price gap vs you", "points": b["price_gap_pts"], "max": 40,
+             "evidence": (f"Across {shared} shared items they average {abs(b['avg_gap_pct']):g}% "
+                          f"{'below' if b['avg_gap_pct'] >= 0 else 'above'} you") if shared else "No shared items to compare yet"},
+            {"key": "reviews", "label": "Review trend", "points": b["review_pts"], "max": 10,
+             "evidence": "Reviews trending up" if b["review_pts"] > 0 else "Reviews trending down" if b["review_pts"] < 0 else "No review data tracked yet"},
+        ],
+    }
+
+
 @router.get("/insights")
 def insights(limit: int = 50, session: Session = Depends(get_session)):
     rows = session.exec(select(Insight).order_by(Insight.created_at.desc()).limit(limit)).all()

@@ -141,3 +141,13 @@ def test_reset_is_clean_and_fast(client):
     assert s["insights"][0]["change"]["competitor_slug"] == "bean-there"
     latte = next(m for m in s["our_menu"] if m["product"] == "Latte")
     assert latte["price"] == 4.75
+
+
+def test_threat_breakdown_adds_up(client):
+    client.post("/api/reset", headers=H)
+    for t in client.get("/api/threats").json():
+        b = client.get(f"/api/threats/{t['slug']}/breakdown").json()
+        assert b["score"] == t["score"]
+        assert sum(f["points"] for f in b["factors"]) == t["score"]
+        assert {f["key"] for f in b["factors"]} == {"distance", "drops", "opening", "gap", "reviews"}
+    assert client.get("/api/threats/nope/breakdown").status_code == 404

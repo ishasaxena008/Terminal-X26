@@ -4,6 +4,7 @@ import { distance } from '@/lib/format'
 import type { ThreatOut } from '@/lib/types'
 import { cx, Sparkline } from '@/lib/ui'
 import { set, useStore } from '@/state/store'
+import { openTab } from '@/app/tabs'
 
 const level = (s: number) => (s >= 65 ? { label: 'High', cls: 'text-danger' } : s >= 40 ? { label: 'Medium', cls: 'text-amber' } : { label: 'Low', cls: 'text-ink-2' })
 
@@ -52,7 +53,7 @@ function ThreatCard({ t }: { t: ThreatOut }) {
       </div>
       <div className="mt-1.5 flex items-end gap-3">
         <div className="flex items-baseline gap-1.5">
-          <span className={cx('tnum text-[1.7rem] font-semibold leading-none tracking-[-0.02em]', lv.cls)}>{t.score}</span>
+          <span className={cx('tnum font-[family-name:var(--font-display)] text-[2.1rem] font-extrabold leading-none tracking-[-0.03em]', lv.cls)}>{t.score}</span>
           <span className="text-[0.75rem] text-ink-3">/100 · {lv.label}</span>
           {delta !== 0 && (
             <span className={cx('tnum text-[0.78rem] font-medium', delta > 0 ? 'text-danger' : 'text-green')}>
@@ -62,7 +63,15 @@ function ThreatCard({ t }: { t: ThreatOut }) {
         </div>
         <span className={cx('ml-auto hidden 2xl:block', lv.cls)}><Sparkline values={t.sparkline} width={64} height={22} /></span>
       </div>
-      <p className="mt-1.5 line-clamp-2 text-[0.82rem] leading-snug text-ink-2" title={t.reason}>{t.reason.replace(/^Threat[^:]*:\s*/i, '')}</p>
+      <p className="mt-1.5 line-clamp-2 text-[0.82rem] leading-snug text-ink-2" title={t.reason}>
+        {t.reason.replace(/^Threat[^:]*:\s*/i, '')}
+        <button
+          onClick={(e) => { e.stopPropagation(); openTab('competitors', t.slug) }}
+          className="ml-1.5 cursor-pointer font-medium text-[#1F4E79] hover:underline"
+        >
+          Why {t.score}?
+        </button>
+      </p>
       {!hasPrices && (
         <p className="mt-1 flex items-center gap-1.5 text-[0.75rem] text-ink-3">
           {comp?.url ? 'No prices on their website' : 'No website listed'}

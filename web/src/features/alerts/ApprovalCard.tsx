@@ -63,7 +63,7 @@ export function ApprovalCard({ action }: { action: ActionOut }) {
       )}
       {!approved && (
         <div className="mt-3 flex items-center gap-2">
-          <Button variant="primary" disabled={busy} onClick={() => run('approve')}>Approve</Button>
+          <Button variant="success" disabled={busy} onClick={() => run('approve')}>Approve</Button>
           <Button variant="ghost" disabled={busy} onClick={() => run('deny')}>Not now</Button>
           <span className="ml-auto text-[0.78rem] text-ink-3">or say “approve”</span>
         </div>

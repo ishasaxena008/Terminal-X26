@@ -17,7 +17,7 @@ const SEV_LABEL = { high: 'Important', medium: 'Worth a look', low: 'Minor' } as
 function ChangeHeader({ change }: { change: ChangeOut }) {
   return (
     <div className="flex items-center gap-2 text-[0.8rem]">
-      <Badge tone={severityTone(change.severity)}>{SEV_LABEL[change.severity]}</Badge>
+      <Badge tone={severityTone(change.severity)} className={change.severity === 'high' ? '!bg-danger !text-white !ring-danger' : undefined}>{SEV_LABEL[change.severity]}</Badge>
       <span className="font-medium text-ink">{KIND_LABEL[change.kind] ?? change.kind}</span>
       <span className="truncate text-ink-3">{change.competitor_name}</span>
       <span className="tnum ml-auto shrink-0 text-ink-3">{timeAgo(change.detected_at)}</span>
@@ -58,8 +58,11 @@ export function AlertCard({ insight }: { insight: InsightOut }) {
     <article
       {...hover}
       className={cx(
-        'rounded-xl border bg-panel p-3.5 shadow-[var(--shadow-card)]',
-        fresh && change.severity === 'high' ? 'border-danger/35' : 'border-transparent',
+        'rounded-xl border p-3.5',
+        change.severity === 'high'
+          ? 'border-[#E3A6B2] border-l-[5px] border-l-danger bg-danger-soft shadow-[0_8px_22px_-6px_rgb(216_48_45/0.22)]'
+          : 'border-transparent bg-panel shadow-[var(--shadow-card)]',
+        fresh && change.severity === 'high' && 'ring-2 ring-danger/20',
       )}
     >
       <ChangeHeader change={change} />

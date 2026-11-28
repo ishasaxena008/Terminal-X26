@@ -4,7 +4,7 @@ import { API_BASE, API_TOKEN } from './config'
 import { mock } from './mock/backend'
 import type {
   ActionOut, AnswerOut, ContactOut, EmailAccountOut, ChangeOut, Competitor, HistorySeries, HoverContext, InsightOut, PriceGrid,
-  QueryOut, ResearchCard, Signal, StateOut, ThreatOut, UiAction,
+  QueryOut, ResearchCard, Signal, StateOut, ThreatBreakdown, ThreatOut, UiAction,
 } from './types'
 
 export class ApiError extends Error {
@@ -61,6 +61,7 @@ export const api = {
     isMock() ? mock.history(q) : req<HistorySeries[]>('GET', `/history${qs({ competitor: q.competitor, product: q.product, days: q.days ?? 30 })}`),
   changes: () => (isMock() ? mock.state().then((s) => s.insights.map((i) => i.change)) : req<ChangeOut[]>('GET', '/changes')),
   signals: () => (isMock() ? mock.state().then((s) => s.signals) : req<Signal[]>('GET', '/signals')),
+  threatBreakdown: (slug: string) => req<ThreatBreakdown>('GET', `/threats/${encodeURIComponent(slug)}/breakdown`),
   threats: () => (isMock() ? mock.state().then((s) => s.threats) : req<ThreatOut[]>('GET', '/threats')),
   insights: () => (isMock() ? mock.state().then((s) => s.insights) : req<InsightOut[]>('GET', '/insights')),
 

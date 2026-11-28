@@ -14,6 +14,9 @@ import { useStore } from '@/state/store'
 import { DebugPanel } from './DebugPanel'
 import { OfflineBanner } from './OfflineBanner'
 import { TopBar } from './TopBar'
+import { useTab } from './tabs'
+import { CompetitorsPage } from '@/features/competitors/CompetitorsPage'
+import { ResearchPage } from '@/features/competitors/ResearchPage'
 
 const layout = { duration: 0.3, ease: [0.2, 0, 0, 1] as const }
 
@@ -22,13 +25,14 @@ export default function App() {
   const fullscreen = useStore((s) => s.view.fullscreen)
   const hasData = useStore((s) => (s.grid?.products.length ?? 0) > 0)
   const needsSetup = useStore((s) => s.loaded && s.mode === 'live' && (!s.business || s.setupOpen))
+  const tab = useTab((s) => s.tab)
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="flex h-screen flex-col overflow-hidden">
         <TopBar />
         <OfflineBanner />
-        {needsSetup ? <Setup /> : (
+        {needsSetup ? <Setup /> : tab === 'competitors' ? <CompetitorsPage /> : tab === 'research' ? <ResearchPage /> : (
         <LayoutGroup>
           <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(360px,34%)] gap-3 p-3 2xl:grid-cols-[minmax(0,1fr)_minmax(420px,30%)]">
             <div className="flex min-h-0 flex-col gap-3">
