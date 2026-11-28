@@ -1,0 +1,3 @@
+- **Done:** Implemented all Person 3 Brain modules in `backend/app/brain/` (`on_change`, `select_action`, `approve`, `deny`, `ask`, `parse_ui_command`, `recompute_threats`, `briefing`) with Anthropic Claude (6s timeout) + full offline template fallbacks, plus smoke tests in `backend/tests/test_brain.py`.
+- **Next:** Merge onto `main` once Person 1's `models.py` / `events.py` / routes are pushed and run `pytest backend/tests/test_brain.py` against the live SQLite DB.
+- **Blocked:** None (compat layer handles both standalone execution and Person 1's SQLModel/FastAPI runtime).
