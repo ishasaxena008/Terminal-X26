@@ -32,7 +32,7 @@ from .events import emit
 from .models import Business, Competitor, ContactRequest, Item, OurMenuItem, utcnow
 
 log = logging.getLogger("signalgrid.discover")
-UA = "SignalGrid/0.1 (local business price monitor)"
+UA = "Watchdog/0.1 (local business price monitor)"
 NOMINATIM = "https://nominatim.openstreetmap.org/search"
 PHOTON = "https://photon.komoot.io/api/"   # fuzzier OpenStreetMap search: finds "Dineen Coffee Company"
 OVERPASS = [   # all asked at once; the first good answer wins (their speed varies from 1 s to timing out)

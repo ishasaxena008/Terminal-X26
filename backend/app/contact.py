@@ -5,7 +5,7 @@ public email address (OpenStreetMap tags, mailto: links, then the page text of t
 page) and saves a DRAFT. Nothing is sent until the owner presses Send in the dashboard (`send`).
 When they reply, the owner pastes the reply and `record_reply` reads the prices out of it.
 
-The email is honest: it says who is asking and that SignalGrid (an AI assistant) helped write it.
+The email is honest: it says who is asking and that Watchdog (an AI assistant) helped write it.
 """
 from __future__ import annotations
 
@@ -105,7 +105,7 @@ def draft(session: Session, comp: Competitor) -> tuple[str, str]:
         f"{lines}\n\n"
         f"A one-line reply is plenty. Thanks, and no worries if you'd rather not.\n\n"
         f"{me}\n\n"
-        f"(This email was written with help from SignalGrid, an AI assistant, and sent by {me}.)"
+        f"(This email was written with help from Watchdog, an AI assistant, and sent by {me}.)"
     )
     return subject, body
 

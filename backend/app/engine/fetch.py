@@ -12,7 +12,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0", "::1"}
-UA = "SignalGridBot/0.1 (hackathon demo; public pages only)"
+UA = "WatchdogBot/0.1 (hackathon demo; public pages only)"
 
 
 def is_local(url: str) -> bool:

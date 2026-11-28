@@ -1,4 +1,4 @@
-// Shared helpers for the SignalGrid VoiceOS integration (Person 4).
+// Shared helpers for the Watchdog VoiceOS integration (Person 4).
 // Every backend call sends X-Source: voiceos + Bearer token, with an 8 s timeout.
 
 export const API_URL = (process.env.API_URL || "http://localhost:8000").replace(/\/+$/, "");
@@ -19,9 +19,9 @@ export async function api(method: "GET" | "POST", path: string, tool: string, bo
       signal: AbortSignal.timeout(8000),
     });
   } catch (e: any) {
-    throw new Error(`SignalGrid backend not reachable at ${API_URL} (${e?.name === "TimeoutError" ? "timed out after 8s" : e?.message})`);
+    throw new Error(`Watchdog backend not reachable at ${API_URL} (${e?.name === "TimeoutError" ? "timed out after 8s" : e?.message})`);
   }
-  if (!res.ok) throw new Error(`SignalGrid ${path} failed: ${res.status} ${(await res.text()).slice(0, 200)}`);
+  if (!res.ok) throw new Error(`Watchdog ${path} failed: ${res.status} ${(await res.text()).slice(0, 200)}`);
   return res.json();
 }
 

@@ -10,8 +10,8 @@ export function OfflineBanner() {
   if (!online) {
     return (
       <div className="border-b border-danger/20 bg-danger-soft px-5 py-2 text-[0.88rem] text-danger" role="status">
-        {loaded ? 'Lost the connection to the SignalGrid server. Retrying…' : (
-          <>Can’t reach the SignalGrid server. Start it with <code className="rounded bg-panel px-1.5 py-0.5 font-mono text-[0.8rem] text-ink">make dev</code> and this page connects on its own.</>
+        {loaded ? 'Lost the connection to the Watchdog server. Retrying…' : (
+          <>Can’t reach the Watchdog server. Start it with <code className="rounded bg-panel px-1.5 py-0.5 font-mono text-[0.8rem] text-ink">make dev</code> and this page connects on its own.</>
         )}
       </div>
     )

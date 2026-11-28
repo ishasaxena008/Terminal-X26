@@ -47,7 +47,7 @@ export function SetupProgress({ compact = false }: { compact?: boolean }) {
   )
 }
 
-/** First run: the owner gives their website (or name + address); SignalGrid finds who's around them. */
+/** First run: the owner gives their website (or name + address); Watchdog finds who's around them. */
 export function Setup() {
   const setup = useStore((s) => s.setup)
   const online = useStore((s) => s.backendOnline)
@@ -101,8 +101,8 @@ export function Setup() {
         </motion.h1>
         <motion.p {...stagger(1)} className="mt-2 text-[1.02rem] leading-relaxed text-ink-2">
           {editing
-            ? 'Enter a different website or address. SignalGrid starts fresh for it: new neighbours, new prices.'
-            : 'Enter your business’s website. SignalGrid reads your menu, finds the businesses like yours around you, and keeps an eye on their prices.'}
+            ? 'Enter a different website or address. Watchdog starts fresh for it: new neighbours, new prices.'
+            : 'Enter your business’s website. Watchdog reads your menu, finds the businesses like yours around you, and keeps an eye on their prices.'}
         </motion.p>
 
         <motion.form {...stagger(2)} onSubmit={start} className="mt-7 space-y-3">

@@ -292,8 +292,8 @@ async def email_account_test():
     if not a:
         raise HTTPException(400, "No email account set up yet.")
     try:
-        await mailer.send(a.email, "SignalGrid test email",
-                          "This is a test from SignalGrid. Price requests to competitors will be sent from this "
+        await mailer.send(a.email, "Watchdog test email",
+                          "This is a test from Watchdog. Price requests to competitors will be sent from this "
                           "address, and their replies will come back here.", from_name=business.our_name())
     except Exception as e:
         raise HTTPException(502, str(e))

@@ -116,7 +116,7 @@ export function Composer() {
         onSubmit={send}
         className="flex items-end gap-2 rounded-xl border border-line-2 bg-panel py-1.5 pl-3.5 pr-1.5 transition-[border-color,box-shadow] duration-150 focus-within:border-accent focus-within:shadow-[0_0_0_3px_rgb(45_73_193/0.12)]"
       >
-        <label htmlFor="sg-query" className="sr-only">Ask SignalGrid</label>
+        <label htmlFor="sg-query" className="sr-only">Ask Watchdog</label>
         <textarea
           id="sg-query"
           ref={ref}

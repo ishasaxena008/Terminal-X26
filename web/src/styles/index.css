@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* SignalGrid design tokens. Use as Tailwind classes: bg-bg, bg-panel, border-line, text-accent, ...
+/* Watchdog design tokens. Use as Tailwind classes: bg-bg, bg-panel, border-line, text-accent, ...
    Light, warm "paper" neutrals with one ink-blue accent. Status colors are muted, not neon. */
 @theme {
   --color-bg: #FFF5CB;

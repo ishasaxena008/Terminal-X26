@@ -351,7 +351,7 @@ def _generate_insight_with_claude(
     }
 
     system_prompt = (
-        f"You are SignalGrid's competitive intelligence analyst for {our_name()}. "
+        f"You are Watchdog's competitive intelligence analyst for {our_name()}. "
         "Use ONLY the tracked data provided in JSON. Never invent numbers, dates, or causes. "
         "Describe the exact change kind accurately — NEVER say a competitor 'cut prices' when kind is "
         "fee_added, fee_removed, shrinkflation, or policy_changed. "

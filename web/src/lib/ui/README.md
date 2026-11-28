@@ -1,4 +1,4 @@
-# SignalGrid UI kit (Person 5)
+# Watchdog UI kit (Person 5)
 
 Dark "war room" look. The tokens are Tailwind classes, defined in `src/styles/index.css`:
 

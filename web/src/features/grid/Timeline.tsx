@@ -39,7 +39,7 @@ export function Timeline({ className }: { className?: string }) {
   const { lines, ticks, markers, xTicks, young } = useMemo(() => {
     const all = series.flatMap((s) => s.points)
     if (!all.length) return { lines: [], ticks: [], markers: [], xTicks: [], young: false }
-    // only today's checks so far: the chart fills in as SignalGrid keeps rechecking
+    // only today's checks so far: the chart fills in as Watchdog keeps rechecking
     const young = Math.min(...all.map((p) => new Date(p.at).getTime())) > Date.now() - 86400_000
     const t1 = Date.now(), t0 = t1 - view.days * 86400_000
     const ps = all.map((p) => p.price)

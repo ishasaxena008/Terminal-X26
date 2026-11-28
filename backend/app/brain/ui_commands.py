@@ -262,7 +262,7 @@ def _regex_parse(text: str) -> dict[str, Any] | None:
 def _claude_parse(text: str) -> dict[str, Any] | None:
     """Use Claude ONLY when regex does not match."""
     system_prompt = (
-        "Convert a voice UI command for the SignalGrid café pricing dashboard into strict JSON:\n"
+        "Convert a voice UI command for the Watchdog café pricing dashboard into strict JSON:\n"
         '{"action": "filter"|"zoom"|"compare"|"open"|"back"|"fullscreen"|"highlight", '
         '"params": {...}, "toast": "Short toast text"}.\n'
         "Known competitor slugs: daily-grind, bean-there, joes-bakery, starbucks.\n"

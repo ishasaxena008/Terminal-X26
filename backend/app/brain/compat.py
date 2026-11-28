@@ -1,6 +1,6 @@
 """Compatibility layer bridging `backend/app/brain/` with Person 1's core app.
 
-Works seamlessly both when merged into SignalGrid's FastAPI/SQLModel backend
+Works seamlessly both when merged into Watchdog's FastAPI/SQLModel backend
 (`backend/app/models.py`, `backend/app/events.py`) and in standalone tests
 before Person 1's core files are present.
 """

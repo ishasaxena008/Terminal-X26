@@ -35,5 +35,5 @@ OUR_LAT = float(env("OUR_LAT", "43.6577"))
 OUR_LNG = float(env("OUR_LNG", "-79.3788"))
 DB_PATH = Path(env("SIGNALGRID_DB", str(BACKEND / "data" / "signalgrid.db")))
 
-# the business SignalGrid works for (shown in the grid, prompts and drafted posts)
+# the business Watchdog works for (shown in the grid, prompts and drafted posts)
 OUR_NAME = env("OUR_NAME") or "Your café"

@@ -141,7 +141,7 @@ export function EmailSettings() {
                     {mode === 'smtp' && (
                       <span className="mt-1 block text-[0.78rem] leading-relaxed text-ink-3">
                         Gmail, Outlook, Yahoo and iCloud need an app password (made in your account’s security settings), not your normal password.
-                        It’s stored only in SignalGrid’s database on this computer.
+                        It’s stored only in Watchdog’s database on this computer.
                       </span>
                     )}
                   </label>

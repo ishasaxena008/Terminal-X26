@@ -1,4 +1,4 @@
-// SignalGrid VoiceOS integration: local-mcp server (stdio). Person 4.
+// Watchdog VoiceOS integration: local-mcp server (stdio). Person 4.
 // Tool names/descriptions here must match voiceos.integration.json (test_tools checks the names).
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -17,7 +17,7 @@ server.registerTool("ask", {
 }, async ({ question }) => {
   const a = await api("POST", "/ask", "ask", { question });
   const sources: { type: string; id: unknown; label: string }[] = a.sources ?? [];
-  const blocks: unknown[] = [header("SignalGrid", "answer"), listOf(String(a.answer).split(/(?<=[.!?])\s+/), 3)];
+  const blocks: unknown[] = [header("Watchdog", "answer"), listOf(String(a.answer).split(/(?<=[.!?])\s+/), 3)];
   if (sources.length) blocks.push({ type: "list", rows: sources.slice(0, 3).map((s) => ({ title: clip(s.label, 60), trailing: clip(s.type, 16) })) });
   return textResult({ answer: a.answer, sources }, blocks);
 });
@@ -62,7 +62,7 @@ server.registerTool("listen", {
   inputSchema: { on: z.boolean() },
 }, async ({ on }) => {
   const r = await api("POST", "/listen", "listen", { on });
-  return textResult({ on: r.on }, [header("SignalGrid", r.on ? "listening" : "off"),
+  return textResult({ on: r.on }, [header("Watchdog", r.on ? "listening" : "off"),
     listOf([r.on ? "Listening is ON. Say 'stop listening' to turn it off." : "Listening is OFF. Nothing is being captured."], 1)]);
 });
 
@@ -74,7 +74,7 @@ server.registerTool("briefing", {
 }, async () => {
   const b = await api("GET", "/briefing", "briefing");
   const sentences: string[] = (b.sentences?.length ? b.sentences : [b.text]).filter(Boolean).slice(0, 5);
-  return textResult({ text: b.text, sentences }, [header("SignalGrid briefing", "last 24h"), { type: "list", rows: sentences.slice(0, 6).map((s) => row(s)) }]);
+  return textResult({ text: b.text, sentences }, [header("Watchdog briefing", "last 24h"), { type: "list", rows: sentences.slice(0, 6).map((s) => row(s)) }]);
 });
 
 // ---- respond: pick an option -> awaiting approval ----

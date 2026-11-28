@@ -1,4 +1,4 @@
-"""SignalGrid backend entrypoint. Owner: Person 1.
+"""Watchdog backend entrypoint. Owner: Person 1.
 
     cd backend && python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 """
@@ -80,7 +80,7 @@ async def lifespan(app: FastAPI):
     await events.stop()
 
 
-app = FastAPI(title="SignalGrid", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Watchdog", version="0.1.0", lifespan=lifespan)
 
 _extra = [o.strip() for o in env("CORS_ORIGINS").split(",") if o.strip()]
 if PUBLIC_BACKEND_URL:
@@ -100,4 +100,4 @@ app.add_api_websocket_route("/ws", events.websocket_endpoint)
 
 @app.get("/")
 def root():
-    return {"name": "SignalGrid", "docs": "/docs", "health": "/api/health", "ws": "/ws"}
+    return {"name": "Watchdog", "docs": "/docs", "health": "/api/health", "ws": "/ws"}

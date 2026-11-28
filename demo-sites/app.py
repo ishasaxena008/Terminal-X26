@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from typing import Optional
 import store
 
-app = FastAPI(title="SignalGrid demo sites")
+app = FastAPI(title="Watchdog demo sites")
 
 
 @app.middleware("http")
@@ -39,7 +39,7 @@ def fmt_size(it):
 @app.get("/", response_class=HTMLResponse)
 def index():
     links = "".join(f'<li><a href="/{s}">{escape(store.load(s)["name"])}</a></li>' for s in store.SLUGS)
-    return f"<h1>SignalGrid demo sites</h1><ul>{links}</ul><p><a href='/admin'>Admin</a></p><p>DEMO SITE: not a real business</p>"
+    return f"<h1>Watchdog demo sites</h1><ul>{links}</ul><p><a href='/admin'>Admin</a></p><p>DEMO SITE: not a real business</p>"
 
 
 def render_site(slug: str) -> str:

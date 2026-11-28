@@ -129,7 +129,7 @@ def _template_briefing(data: dict[str, Any]) -> list[str]:
         high_count = sum(1 for c in recent_changes if getattr(c, "severity", "") == "high")
         high_note = f", including {high_count} high-priority alert{'s' if high_count != 1 else ''}" if high_count else ""
         sentences.append(
-            f"Over the last 24 hours, SignalGrid detected {len(recent_changes)} competitor {noun} across your {n_comps} watched cafés{high_note}."
+            f"Over the last 24 hours, Watchdog detected {len(recent_changes)} competitor {noun} across your {n_comps} watched cafés{high_note}."
         )
     else:
         sentences.append(
@@ -230,7 +230,7 @@ def _claude_briefing(data: dict[str, Any]) -> list[str] | None:
     }
 
     system_prompt = (
-        f"You are SignalGrid delivering a brief spoken morning update for {our_name()}. "
+        f"You are Watchdog delivering a brief spoken morning update for {our_name()}. "
         "Use ONLY the provided JSON data — never invent prices, numbers, or causes. "
         "Write 3 to 5 crisp, natural spoken-style sentences summarizing the last 24 hours and any threat score changes. "
         'Return strict JSON: {"sentences": ["Sentence 1.", "Sentence 2.", "Sentence 3."]}.'

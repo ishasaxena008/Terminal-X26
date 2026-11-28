@@ -74,9 +74,9 @@ function Empty({ hasPrices, hasCompetitors }: { hasPrices: boolean; hasCompetito
       </p>
       <p className="max-w-md text-[0.92rem] leading-relaxed text-ink-2">
         {!hasPrices
-          ? 'Type your own prices in the box on the right, for example “our latte is $4.75, cappuccino $4.50”. Then paste a competitor’s website and SignalGrid reads their menu.'
+          ? 'Type your own prices in the box on the right, for example “our latte is $4.75, cappuccino $4.50”. Then paste a competitor’s website and Watchdog reads their menu.'
           : !hasCompetitors
-            ? 'Paste a competitor’s website or menu link into the box on the right. SignalGrid reads their prices and lines them up against yours.'
+            ? 'Paste a competitor’s website or menu link into the box on the right. Watchdog reads their prices and lines them up against yours.'
             : 'The first check of each competitor fills this in. If it stays empty, paste a direct link to their menu page.'}
       </p>
     </div>

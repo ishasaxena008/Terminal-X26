@@ -45,7 +45,7 @@ export function TopBar() {
         className="-ml-1.5 flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1 text-ink transition-colors duration-150 hover:bg-ink/5"
       >
         <Mark />
-        <span className="text-[1.05rem] font-semibold tracking-[-0.01em]">SignalGrid</span>
+        <span className="text-[1.05rem] font-semibold tracking-[-0.01em]">Watchdog</span>
         {biz && <span className="max-w-[16rem] truncate text-[1.05rem] text-ink-3">/ {biz.name}</span>}
       </button>
       {biz && (

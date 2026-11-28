@@ -602,7 +602,7 @@ def _ask_with_claude(
     }
 
     system_prompt = (
-        f"You are SignalGrid's point-and-ask analyst for {our_name()}. "
+        f"You are Watchdog's point-and-ask analyst for {our_name()}. "
         'In the user\'s question, "this", "here", and "that" refer to `hover` '
         '(and "compare these" refers to `hover` and `prev_hover`). '
         "Answer ONLY from the provided tracked JSON data. Never invent causes, prices, or facts. "

@@ -1,6 +1,6 @@
 """Person 3 owns this: The Brain (`backend/app/brain/`).
 
-Public interface matching §C.8 of the SignalGrid contract:
+Public interface matching §C.8 of the Watchdog contract:
 - `on_change(session, change) -> Insight`
 - `select_action(session, action_id: int | None, option_text: str | None) -> Action`
 - `approve(session, action_id: int | None) -> Action`
