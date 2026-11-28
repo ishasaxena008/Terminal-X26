@@ -68,7 +68,7 @@ SIZE_RE = re.compile(r"(\d+(?:\.\d+)?)\s?(?:oz|ounce)", re.I)
 
 def _from_text(text: str):
     """Heuristic: a line with a $price; the words before it are the product name."""
-    items = []
+    items, fees = [], []
     lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
     for i, line in enumerate(lines):
         m = PRICE_RE.search(line)
@@ -87,16 +87,20 @@ def _from_text(text: str):
                 name = ""
                 break
             name = lines[j]
-        if not name or len(name) > 60 or re.search(r"\b(fees?|surcharge|delivery|tax)\b", name, re.I):
+        if not name or len(name) > 60:
+            continue
+        if re.search(r"\b(fees?|surcharge|delivery|tax)\b", name, re.I) or name.endswith("+") or "+" in line[:m.start()]:
+            fees.append(line)       # "Oat milk +$0.75" is an add-on fee, not a menu item
             continue
         sm = SIZE_RE.search(size_src) or SIZE_RE.search(name)
         items.append(_make_item(name, float(m.group(1)), _num(sm.group(1)) if sm else None))
-    return items
+    return items, fees
 
 
 def extract_items(text: str, html: str = "") -> dict:
     items, fees, policies = _from_attributes(html)
     if not items:
-        items = _from_text(text)
+        items, text_fees = _from_text(text)
+        fees = fees or text_fees
     # (step 7: if still no items and GEMINI_API_KEY set -> ask Gemini with a strict JSON schema)
     return {"items": items, "fees": fees, "policies": policies}
