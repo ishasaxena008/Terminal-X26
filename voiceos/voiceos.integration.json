@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "com.signalgrid.analyst",
+  "version": "0.1.0",
+  "name": "SignalGrid",
+  "summary": "The analyst that listens: watch competitor prices, get alerts, act by voice.",
+  "publisher": { "id": "pub_signalgrid", "name": "SignalGrid team" },
+  "icon": "icon.svg",
+  "runtime": { "kind": "local-mcp", "command": "bun", "args": ["server.ts"] },
+  "auth": {
+    "kind": "apiKey",
+    "fields": [
+      { "key": "API_TOKEN", "label": "SignalGrid API token", "secret": true, "placeholder": "devtoken", "required": true }
+    ]
+  },
+  "preferences": [
+    { "name": "API_URL", "title": "SignalGrid backend URL", "type": "text", "required": true,
+      "default": "http://localhost:8000", "placeholder": "http://localhost:8000 or your tunnel URL" }
+  ],
+  "permissions": [
+    { "kind": "network", "domains": ["localhost", "127.0.0.1"] }
+  ],
+  "tools": [
+    {
+      "name": "briefing",
+      "title": "Morning briefing",
+      "description": "Use when the user asks what changed, what happened overnight, for a briefing, a summary, or an update on their competitors, e.g. \"what changed overnight?\" or \"brief me\". Read-only.",
+      "inputSchema": { "type": "object", "properties": {} }
+    }
+  ]
+}
