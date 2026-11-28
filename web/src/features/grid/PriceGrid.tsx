@@ -104,10 +104,13 @@ export function PriceGrid({ className }: { className?: string }) {
     : view.compare?.length
       ? grid.columns.filter((c) => c.is_us || view.compare!.includes(c.slug))
       : grid.columns
+  const priced = new Set((grid?.cells ?? []).map((c) => c.slug))
+  const shown = columns.filter((c) => c.is_us || priced.has(c.slug))
+  const unpriced = competitors.filter((c) => !priced.has(c.slug) && (!view.competitor || c.slug === view.competitor))
   const byKey = new Map((grid?.cells ?? []).map((c) => [cellKey(c.slug, c.product), c]))
   const sizeOf = (p: string) => grid?.cells.find((c) => c.product === p && c.size_oz)?.size_oz
   const products = grid?.products ?? []
-  const empty = products.length === 0 || (columns.length <= 1 && !hasPrices)
+  const empty = products.length === 0 || (shown.length <= 1 && !hasPrices)
 
   return (
     <Panel
@@ -138,7 +141,7 @@ export function PriceGrid({ className }: { className?: string }) {
           <thead className="sticky top-0 z-10 bg-panel">
             <tr>
               <th className="border-b border-line px-4 py-2 text-[0.8rem] font-medium text-ink-3">Item</th>
-              {columns.map((c) => (
+              {shown.map((c) => (
                 <th key={c.slug} className={cx('max-w-[11rem] truncate border-b border-line px-3 py-2 text-right text-[0.8rem] font-medium', c.is_us ? 'bg-panel-2 text-ink' : 'text-ink-2')} title={c.name}>
                   {c.is_us ? 'You' : c.name}
                 </th>
@@ -152,11 +155,17 @@ export function PriceGrid({ className }: { className?: string }) {
                   {p}
                   {sizeOf(p) && <span className="ml-1.5 text-[0.75rem] text-ink-3">{sizeOf(p)} oz</span>}
                 </td>
-                {columns.map((c) => <Cell key={c.slug} col={c} cell={byKey.get(cellKey(c.slug, p))} />)}
+                {shown.map((c) => <Cell key={c.slug} col={c} cell={byKey.get(cellKey(c.slug, p))} />)}
               </tr>
             ))}
           </tbody>
         </table>
+      )}
+      {!empty && unpriced.length > 0 && (
+        <p className="px-4 py-3 text-[0.82rem] leading-relaxed text-ink-3">
+          No prices published online for {unpriced.map((c) => c.name).join(', ')}.
+          {' '}Paste a menu link in the box on the right to add one.
+        </p>
       )}
     </Panel>
   )

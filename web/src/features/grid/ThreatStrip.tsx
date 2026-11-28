@@ -12,6 +12,7 @@ function ThreatCard({ t }: { t: ThreatOut }) {
   const scanning = useStore((s) => !!s.scanning[t.slug])
   const highlighted = useStore((s) => s.highlight?.key === `threat:${t.slug}`)
   const focused = useStore((s) => s.view.competitor === t.slug)
+  const hasPrices = useStore((s) => !!s.grid?.cells.some((c) => c.slug === t.slug))
   const hover = useHoverContext({
     element_id: `threat:${t.slug}`, kind: 'competitor_card', competitor: t.slug, value: t.score,
     label: `${t.name} threat score ${t.score} (${t.reason})`,
@@ -61,6 +62,9 @@ function ThreatCard({ t }: { t: ThreatOut }) {
         <span className={cx('ml-auto hidden 2xl:block', lv.cls)}><Sparkline values={t.sparkline} width={64} height={22} /></span>
       </div>
       <p className="mt-1.5 line-clamp-2 text-[0.82rem] leading-snug text-ink-2" title={t.reason}>{t.reason.replace(/^Threat[^:]*:\s*/i, '')}</p>
+      {!hasPrices && (
+        <p className="mt-1 text-[0.75rem] text-ink-3">{comp?.url ? 'No prices on their website' : 'No website listed'}</p>
+      )}
     </div>
   )
 }

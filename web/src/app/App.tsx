@@ -4,6 +4,7 @@ import { PriceGrid } from '@/features/grid/PriceGrid'
 import { ThreatStrip } from '@/features/grid/ThreatStrip'
 import { Timeline } from '@/features/grid/Timeline'
 import { InsightPanel } from '@/features/insights/InsightPanel'
+import { Setup } from '@/features/setup/Setup'
 import { useLiveConnection } from '@/lib/ws'
 import { Toaster } from '@/lib/ui'
 import { useStore } from '@/state/store'
@@ -17,12 +18,14 @@ export default function App() {
   useLiveConnection()
   const fullscreen = useStore((s) => s.view.fullscreen)
   const hasData = useStore((s) => (s.grid?.products.length ?? 0) > 0)
+  const needsSetup = useStore((s) => s.loaded && s.mode === 'live' && !s.business)
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="flex h-screen flex-col overflow-hidden">
         <TopBar />
         <OfflineBanner />
+        {needsSetup ? <Setup /> : (
         <LayoutGroup>
           <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(360px,34%)] gap-3 p-3 2xl:grid-cols-[minmax(0,1fr)_minmax(420px,30%)]">
             <div className="flex min-h-0 flex-col gap-3">
@@ -41,6 +44,7 @@ export default function App() {
             <InsightPanel className="min-h-0" />
           </main>
         </LayoutGroup>
+        )}
         <AskLayer />
         <Toaster />
         <DebugPanel />

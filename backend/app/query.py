@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 from sqlmodel import Session, select
 
 from . import brain, engine, listen, llm, schemas, state
-from .config import OUR_NAME, env
+from .business import our_area, our_name
 from .events import emit
 from .models import Change, Competitor, Item, OurMenuItem, ResearchCard, Threat, utcnow
 from .engine.extract import normalize_product
@@ -199,8 +199,8 @@ def _context(session: Session) -> str:
     research = session.exec(select(ResearchCard).order_by(ResearchCard.created_at.desc()).limit(5)).all()
     name = {c.id: c.name for c in comps}
     data: dict[str, Any] = {
-        "our_business": OUR_NAME,
-        "our_location": env("OUR_AREA") or f"lat {env('OUR_LAT')}, lng {env('OUR_LNG')}",
+        "our_business": our_name(),
+        "our_location": our_area(),
         "our_prices": [{"product": m.product, "price": m.price, "size_oz": m.size_oz} for m in ours],
         "competitors": [{
             "name": c.name, "website": c.url,
@@ -249,12 +249,16 @@ async def _answer(session: Session, text: str) -> dict:
         return {"kind": "answer", "text": "I don't give investment advice. I can tell you what a competitor's "
                 "moves might mean for your prices.", "bullets": [], "sources": []}
     prompt = f"TRACKED DATA (JSON):\n{_context(session)}\n\nOWNER: {text}"
-    out = await llm.agenerate_grounded(prompt, system=_SYSTEM.format(name=OUR_NAME), max_tokens=700)
+    out = await llm.agenerate_grounded(prompt, system=_SYSTEM.format(name=our_name()), max_tokens=700)
     if out:
         body, bullets = _split(out["text"])
         return {"kind": "answer", "text": body or out["text"], "bullets": bullets,
                 "sources": [_src(s["title"], s["url"]) for s in out["sources"]]}
-    # no key / Gemini down: the brain's data-only answer
+    # no key / Gemini down: price comparisons answer most questions; otherwise the brain's data-only answer
+    if re.search(r"undercut|cheap|expensive|pric|compare|cost|charg|compet|who", text, re.I):
+        summary, lines = _data_summary(session)
+        if lines:
+            return {"kind": "answer", "text": summary, "bullets": lines, "sources": [], "offline": True}
     res = await asyncio.to_thread(brain.ask, session, text, state.hover, state.prev_hover)
     srcs = [_src(s.get("label") or s.get("type", "source")) for s in (res or {}).get("sources", [])]
     answer = (res or {}).get("answer") or ""

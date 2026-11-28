@@ -15,7 +15,7 @@ from .compat import (
     parse_float,
     query_all,
 )
-from ..config import OUR_NAME
+from ..business import our_name
 
 
 def serialize_change(session: Any, change: Any, competitor: Any = None) -> dict[str, Any]:
@@ -127,7 +127,7 @@ def build_price_grid(session: Any) -> dict[str, Any]:
         if prod and prod not in seen_products:
             seen_products.append(prod)
 
-    columns = [{"slug": "us", "name": OUR_NAME, "is_us": True}]
+    columns = [{"slug": "us", "name": our_name(), "is_us": True}]
     for comp in competitors:
         columns.append(
             {

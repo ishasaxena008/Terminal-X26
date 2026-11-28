@@ -17,12 +17,12 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from . import state
-from .config import OUR_NAME
+from .business import our_name
 from .models import (Action, Change, Competitor, Insight, Item, OurMenuItem, ResearchCard, Signal, Snapshot,
                      Threat, utcnow)
 
 US_SLUG = "us"
-US_NAME = OUR_NAME
+
 
 
 # ---------------- request bodies ----------------
@@ -53,6 +53,12 @@ class HoverContext(BaseModel):
 
 class AskIn(BaseModel):
     question: str
+
+
+class SetupIn(BaseModel):
+    website: Optional[str] = None
+    name: Optional[str] = None
+    address: Optional[str] = None
 
 
 class QueryIn(BaseModel):
@@ -169,11 +175,24 @@ def current_prices(session: Session) -> dict[int, dict[str, dict]]:
     return out
 
 
+_STAPLES = ("latte", "cappuccino", "americano", "espresso", "flat white", "drip", "coffee", "cold brew", "mocha",
+            "macchiato", "cortado", "tea", "chai", "matcha", "croissant", "muffin", "cookie", "scone", "bagel")
+
+
 def build_grid(session: Session, product: Optional[str] = None) -> dict:
     comps = sorted(_comps(session).values(), key=lambda c: (c.distance_m or 99999, c.id))
     ours = {m.product: m for m in session.exec(select(OurMenuItem).order_by(OurMenuItem.id)).all()}
     prices = current_prices(session)
-    products = [p for p in ours] + sorted({p for d in prices.values() for p in d} - set(ours))
+    # rows: our items first, then what most competitors sell, then café staples, then the rest
+    carried: dict[str, int] = {}
+    for d in prices.values():
+        for p in d:
+            carried[p] = carried.get(p, 0) + 1
+    def _rank(p: str) -> tuple:
+        low = p.lower()
+        staple = next((i for i, w in enumerate(_STAPLES) if w in low), len(_STAPLES))
+        return (-carried[p], staple, low)
+    products = [p for p in ours] + sorted(set(carried) - set(ours), key=_rank)
     if product:
         products = [p for p in products if p.lower() == product.lower()]
 
@@ -206,7 +225,7 @@ def build_grid(session: Session, product: Optional[str] = None) -> dict:
                               else round((r["price"] - o.price) / o.price * 100, 2))
             r["cheapest"] = r["price"] == lo
             cells.append(r)
-    columns = [dict(slug=US_SLUG, name=US_NAME, is_us=True)] + [dict(slug=c.slug, name=c.name, is_us=False) for c in comps]
+    columns = [dict(slug=US_SLUG, name=our_name(), is_us=True)] + [dict(slug=c.slug, name=c.name, is_us=False) for c in comps]
     return dict(products=products, columns=columns, cells=cells)
 
 
@@ -252,6 +271,13 @@ def history(session: Session, competitor: Optional[str], product: Optional[str],
 
 
 # ---------------- whole dashboard ----------------
+def _business_out(session: Session) -> Optional[dict]:
+    from .models import Business
+    b = session.exec(select(Business)).first()
+    return None if b is None else dict(name=b.name, website=b.website, address=b.address, lat=b.lat, lng=b.lng,
+                                       category=b.category, radius_m=b.radius_m)
+
+
 def state_out(session: Session) -> dict:
     comps = _comps(session)
     threats = sorted(session.exec(select(Threat)).all(), key=lambda t: -t.score)
@@ -269,5 +295,7 @@ def state_out(session: Session) -> dict:
         signals=[signal_out(session, s, comps) for s in signals],
         research=[research_out(r) for r in research],
         listening=state.listening,
+        business=_business_out(session),
+        setup=state.setup,
         last_scan_at=iso(max(checked)) if checked else None,
     )

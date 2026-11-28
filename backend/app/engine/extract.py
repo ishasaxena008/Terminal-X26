@@ -61,6 +61,66 @@ def _from_attributes(html: str):
     return items, fees, policies
 
 
+# words that mark checkout / promo text rather than a menu item
+JUNK_RE = re.compile(
+    r"^(from|each|only|now|title|untitled|default title|product|item|add)$|^\d{1,2}\s?(am|pm)\b|\b\d{1,2}\s?(am|pm)\b|\b(shipping|shipments?|delivery fee|subtotal|total|sale|regular price|unit price|price|orders?|cart|checkout|gift ?cards?|"
+    r"tax|taxes|discount|save|off|free|rewards?|points|log ?in|account|newsletter|sign ?up|starting|was|"
+    r"deposit|tip|minimum|coupon|promo code|per month|subscription|subscribe|quantity|qty)\b", re.I)
+
+
+def _plausible(name: str) -> bool:
+    n = " ".join((name or "").split())
+    if not (2 <= len(n) <= 50) or JUNK_RE.search(n):
+        return False
+    words = re.findall(r"[A-Za-zÀ-ÿ]{2,}", n)
+    return 1 <= len(words) <= 7 and n[0].isalnum() and not n.lower().startswith(("from ", "and ", "or ", "all "))
+
+
+def _dedupe(items: list) -> list:
+    seen, out = set(), []
+    for it in items:
+        k = (it["product"].lower(), it.get("size_oz"))
+        if k not in seen:
+            seen.add(k)
+            out.append(it)
+    return out
+
+
+def _from_jsonld(html: str):
+    """schema.org Menu/MenuItem/Product/Offer data that many real sites (Shopify, Square, Toast...) embed."""
+    import json as _json
+    soup = BeautifulSoup(html or "", "html.parser")
+    items = []
+    for tag in soup.find_all("script", type=lambda t: t and "ld+json" in t):
+        try:
+            data = _json.loads(tag.string or tag.get_text() or "")
+        except Exception:
+            continue
+        stack = [data]
+        while stack:
+            d = stack.pop()
+            if isinstance(d, list):
+                stack.extend(d)
+                continue
+            if not isinstance(d, dict):
+                continue
+            types = d.get("@type")
+            types = [types] if isinstance(types, str) else (types or [])
+            if any(str(t) in ("MenuItem", "Product") for t in types) and d.get("name"):
+                offers = d.get("offers")
+                offers = offers if isinstance(offers, list) else [offers] if offers else []
+                for o in offers:
+                    if isinstance(o, dict):
+                        price = _num(o.get("price") if o.get("price") is not None else o.get("lowPrice"))
+                        if price and 0 < price < 500:
+                            items.append(_make_item(str(d["name"]), price, None))
+                            break
+            for v in d.values():
+                if isinstance(v, (dict, list)):
+                    stack.append(v)
+    return [it for it in items if _plausible(it["product"])]
+
+
 PRICE_RE = re.compile(r"\$\s?(\d{1,3}(?:\.\d{2})?)")
 SIZE_ONLY_RE = re.compile(r"^\s*\d+(?:\.\d+)?\s?(?:oz|ounce)s?\s*$", re.I)
 SIZE_RE = re.compile(r"(\d+(?:\.\d+)?)\s?(?:oz|ounce)", re.I)
@@ -87,7 +147,7 @@ def _from_text(text: str):
                 name = ""
                 break
             name = lines[j]
-        if not name or len(name) > 60:
+        if not name or len(name) > 60 or not _plausible(name):
             continue
         if re.search(r"\b(fees?|surcharge|delivery|tax)\b", name, re.I) or name.endswith("+") or "+" in line[:m.start()]:
             fees.append(line)       # "Oat milk +$0.75" is an add-on fee, not a menu item
@@ -132,10 +192,12 @@ def _from_llm(text: str):
 def extract_items(text: str, html: str = "") -> dict:
     items, fees, policies = _from_attributes(html)
     if not items:
+        items = _from_jsonld(html)
+    if not items:
         items, text_fees = _from_text(text)
         fees = fees or text_fees
     if not items:
         got = _from_llm(text)
         if got:
             items, fees, policies = got[0], fees or got[1], policies or got[2]
-    return {"items": items, "fees": fees, "policies": policies}
+    return {"items": _dedupe(items), "fees": fees, "policies": policies}

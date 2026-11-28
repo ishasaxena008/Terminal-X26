@@ -73,6 +73,8 @@ export const api = {
 
   context: (ctx: HoverContext) => (isMock() ? mock.context() : req<{ ok: boolean }>('POST', '/context', ctx, 3000)),
   ask: (question: string) => (isMock() ? mock.ask({ question }) : req<AnswerOut>('POST', '/ask', { question }, 15000)),
+  /** Set up from the owner's website (and/or name + address). Progress arrives as `setup_progress` events. */
+  setup: (body: { website?: string; name?: string; address?: string }) => req<{ ok: boolean }>('POST', '/setup', body),
   /** Type-anything: a website to track, our prices, "research X", or a question. Live backend only. */
   query: (text: string) => req<QueryOut>('POST', '/query', { text }, 60000),
   ui: (command: string) => (isMock() ? mock.ui({ command }) : req<UiAction>('POST', '/ui', { command })),

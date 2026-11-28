@@ -142,3 +142,16 @@ def push_threat_score(t: Threat, new_score: int, reason: str) -> Threat:
     t.updated_at = utcnow()
     t.history = (list(t.history or []) + [int(new_score)])[-12:]
     return t
+
+
+class Business(SQLModel, table=True):
+    """The owner's own business, set up from their website (see app/discover.py). One row."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str
+    website: Optional[str] = None
+    address: Optional[str] = None
+    lat: Optional[float] = None
+    lng: Optional[float] = None
+    category: str = "cafe"                  # cafe | bakery | restaurant | bar | ... (OpenStreetMap-style)
+    radius_m: int = 800
+    created_at: datetime = Field(default_factory=utcnow)

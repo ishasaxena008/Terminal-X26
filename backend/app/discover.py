@@ -1,0 +1,563 @@
+"""Set up from the owner's website: who are we, where are we, who is around us.
+
+    POST /api/setup {website?, name?, address?}  -> runs `run_setup` in the background, emitting
+    `setup_progress` {steps: [...], running, error?} after each step and `state_reset` at the end.
+
+1. Read our website: name, address, business type and menu prices (schema.org JSON-LD first, then page text).
+2. Geocode the address with OpenStreetMap Nominatim.
+3. Find similar businesses nearby with the OpenStreetMap Overpass API (free, no key), widening the radius
+   until we have a handful. Each becomes a competitor with its real distance.
+4. Read each competitor's website for prices (following a "Menu" link if the homepage has none).
+No demo data anywhere: everything comes from the owner's site and OpenStreetMap.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import math
+import re
+from typing import Any, Optional
+from urllib.parse import urljoin, urlparse
+
+import httpx
+from bs4 import BeautifulSoup
+from sqlmodel import Session, select
+
+from . import brain, business, engine, llm, state
+from .db import session_scope, wipe_db
+from .engine.extract import extract_items, normalize_product
+from .engine.fetch import fetch_page, html_to_text
+from .events import emit
+from .models import Business, Competitor, Item, OurMenuItem, utcnow
+
+log = logging.getLogger("signalgrid.discover")
+UA = "SignalGrid/0.1 (local business price monitor)"
+NOMINATIM = "https://nominatim.openstreetmap.org/search"
+PHOTON = "https://photon.komoot.io/api/"   # fuzzier OpenStreetMap search: finds "Dineen Coffee Company"
+OVERPASS = [
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass-api.de/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+]
+MAX_COMPETITORS = 8
+RADII = (800, 1500, 3000)
+
+# OpenStreetMap tags for each kind of business (what counts as "the same kind as us")
+CATEGORY_TAGS: dict[str, list[tuple[str, str]]] = {
+    "cafe": [("amenity", "cafe"), ("shop", "coffee")],
+    "bakery": [("shop", "bakery"), ("shop", "pastry"), ("shop", "confectionery")],
+    "restaurant": [("amenity", "restaurant")],
+    "fast_food": [("amenity", "fast_food")],
+    "bar": [("amenity", "bar"), ("amenity", "pub")],
+    "ice_cream": [("amenity", "ice_cream")],
+    "bicycle": [("shop", "bicycle")],
+    "hairdresser": [("shop", "hairdresser"), ("shop", "beauty")],
+}
+CATEGORY_LABEL = {
+    "cafe": "café", "bakery": "bakery", "restaurant": "restaurant", "fast_food": "fast-food place",
+    "bar": "bar", "ice_cream": "ice-cream shop", "bicycle": "bike shop", "hairdresser": "salon",
+}
+LD_TYPES = {
+    "cafeorcoffeeshop": "cafe", "bakery": "bakery", "restaurant": "restaurant", "foodestablishment": "restaurant",
+    "fastfoodrestaurant": "fast_food", "barorpub": "bar", "icecreamshop": "ice_cream", "bikestore": "bicycle",
+    "hairsalon": "hairdresser", "beautysalon": "hairdresser",
+}
+KEYWORDS = {
+    "cafe": r"\b(coffee|espresso|latte|cappuccino|café|cafe|roast(er|ery)?)\b",
+    "bakery": r"\b(bakery|bread|pastr(y|ies)|sourdough|croissants?|cakes?)\b",
+    "restaurant": r"\b(restaurant|dinner|lunch|entr[eé]es?|reservations?|brunch)\b",
+    "fast_food": r"\b(burgers?|fries|pizza|shawarma|takeout|delivery)\b",
+    "bar": r"\b(cocktails?|craft beer|happy hour|taproom|wine bar)\b",
+    "bicycle": r"\b(bikes?|bicycles?|cycling|tune-?up)\b",
+    "hairdresser": r"\b(haircuts?|salon|barber|stylists?|blowout)\b",
+}
+_ADDR = re.compile(
+    r"\b\d{1,5}[A-Za-z]?\s+(?:[A-Z][\w'.-]*\s+){1,4}"
+    r"(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Dr|Drive|Lane|Ln|Way|Pl|Place|Cres|Crescent|Ct|Court|"
+    r"Pkwy|Parkway|Sq|Square|Terrace|Ter|Hwy|Highway|Row|Market)\b\.?"
+    r"(?:[ ,]+(?:(?:Unit|Suite|#)\s*\w+[ ,]+)?(?:[A-Z][\w.'-]+\s?){1,3})?"
+    r"(?:,?\s*(?:[A-Z]{2}|Ontario|Quebec|British Columbia|Alberta))?"
+    r"(?:,?\s+(?:[A-Z]\d[A-Z]\s?\d[A-Z]\d|\d{5}(?:-\d{4})?))?"
+)
+
+
+# ---------------- progress ----------------
+def _progress(key: str, status: str, text: str) -> None:
+    steps = state.setup.setdefault("steps", [])
+    for s in steps:
+        if s["key"] == key:
+            s.update(status=status, text=text)
+            break
+    else:
+        steps.append({"key": key, "status": status, "text": text})
+    emit("setup_progress", dict(state.setup))
+
+
+def haversine_m(lat1: float, lng1: float, lat2: float, lng2: float) -> int:
+    r = 6371000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return int(round(2 * r * math.asin(math.sqrt(a))))
+
+
+# ---------------- reading a website ----------------
+def _json_ld(html: str) -> list[dict]:
+    out: list[dict] = []
+    soup = BeautifulSoup(html or "", "html.parser")
+    for tag in soup.find_all("script", type=lambda t: t and "ld+json" in t):
+        try:
+            data = json.loads(tag.string or tag.get_text() or "")
+        except Exception:
+            continue
+        stack = data if isinstance(data, list) else [data]
+        while stack:
+            d = stack.pop()
+            if isinstance(d, dict):
+                out.append(d)
+                for k in ("@graph", "itemListElement", "location"):
+                    v = d.get(k)
+                    if isinstance(v, list):
+                        stack.extend(v)
+                    elif isinstance(v, dict):
+                        stack.append(v)
+            elif isinstance(d, list):
+                stack.extend(d)
+    return out
+
+
+def _ld_address(a: Any) -> Optional[str]:
+    if isinstance(a, str):
+        return a.strip() or None
+    if isinstance(a, dict):
+        parts = [a.get(k) for k in ("streetAddress", "addressLocality", "addressRegion", "postalCode")]
+        s = ", ".join(str(p).strip() for p in parts if p)
+        return s or None
+    if isinstance(a, list) and a:
+        return _ld_address(a[0])
+    return None
+
+
+def _site_profile(url: str, html: str, text: str) -> dict:
+    """Name, address, lat/lng and business category from a homepage."""
+    prof: dict[str, Any] = {}
+    for d in _json_ld(html):
+        types = d.get("@type")
+        types = [types] if isinstance(types, str) else (types or [])
+        for t in types:
+            cat = LD_TYPES.get(str(t).lower())
+            if cat and not prof.get("category"):
+                prof["category"] = cat
+        if d.get("name") and not prof.get("name") and any(
+                str(t).lower() in LD_TYPES or str(t).lower() in ("localbusiness", "organization", "store") for t in types):
+            prof["name"] = str(d["name"]).strip()
+        if d.get("address") and not prof.get("address"):
+            prof["address"] = _ld_address(d["address"])
+        geo = d.get("geo")
+        if isinstance(geo, dict) and geo.get("latitude") and not prof.get("lat"):
+            try:
+                prof["lat"], prof["lng"] = float(geo["latitude"]), float(geo["longitude"])
+            except (TypeError, ValueError):
+                pass
+    soup = BeautifulSoup(html or "", "html.parser")
+    if not prof.get("name"):
+        og = soup.find("meta", property="og:site_name") or soup.find("meta", attrs={"name": "application-name"})
+        title = (og.get("content") if og else None) or (soup.title.string if soup.title and soup.title.string else "")
+        name = re.split(r"\s+[|\-–—:·]\s+", (title or "").strip())[0].strip()
+        if not name:
+            host = (urlparse(url).hostname or "").removeprefix("www.")
+            name = re.sub(r"[-_]+", " ", host.split(".")[0]).title()
+        prof["name"] = name
+    if not prof.get("address"):
+        m = _ADDR.search(text or "")
+        if m:
+            prof["address"] = " ".join(m.group(0).split()).strip(" ,")
+    if not prof.get("category"):
+        low = (text or "").lower()
+        counts = {c: len(re.findall(rx, low)) for c, rx in KEYWORDS.items()}
+        best = max(counts, key=counts.get)
+        prof["category"] = best if counts[best] >= 2 else "cafe"
+    return prof
+
+
+def _menu_links(base: str, html: str) -> list[str]:
+    """Same-site links that look like a menu / price list, best first."""
+    soup = BeautifulSoup(html or "", "html.parser")
+    host = urlparse(base).hostname
+    scored: list[tuple[int, str]] = []
+    for a in soup.find_all("a", href=True):
+        href = urljoin(base, a["href"].strip())
+        u = urlparse(href)
+        if u.scheme not in ("http", "https") or u.hostname != host or href.rstrip("/") == base.rstrip("/"):
+            continue
+        label = f"{a.get_text(' ', strip=True)} {u.path}".lower()
+        score = 3 if "menu" in label else 2 if re.search(r"price|drinks|food|order|shop|services", label) else 0
+        if score:
+            scored.append((score, href.split("#")[0]))
+    seen, out = set(), []
+    for _, h in sorted(scored, key=lambda x: -x[0]):
+        if h not in seen:
+            seen.add(h)
+            out.append(h)
+    return out[:3]
+
+
+async def _read_prices(url: str) -> tuple[list[dict], str, Optional[dict]]:
+    """(items, url_that_had_them, homepage_page). Tries the page, then its menu links."""
+    page = await fetch_page(url)
+    data = await asyncio.to_thread(extract_items, page["text"], page["html"])
+    if data["items"]:
+        return data["items"], url, page
+    for link in _menu_links(url, page["html"]):
+        try:
+            sub = await fetch_page(link)
+            d2 = await asyncio.to_thread(extract_items, sub["text"], sub["html"])
+            if d2["items"]:
+                return d2["items"], link, page
+        except Exception as e:
+            log.info("menu link %s failed: %s", link, e)
+    return [], url, page
+
+
+# ---------------- OpenStreetMap ----------------
+async def geocode(q: str) -> Optional[dict]:
+    """Nominatim first (exact), then Photon (fuzzy names). None if neither knows the place."""
+    async with httpx.AsyncClient(timeout=12, headers={"User-Agent": UA}) as c:
+        try:
+            r = await c.get(NOMINATIM, params={"q": q, "format": "jsonv2", "limit": 1, "addressdetails": 1})
+            r.raise_for_status()
+            js = r.json()
+            if js:
+                h = js[0]
+                return {"lat": float(h["lat"]), "lng": float(h["lon"]), "display": h.get("display_name"),
+                        "osm_class": h.get("category") or h.get("class"), "osm_type": h.get("type")}
+        except Exception as e:
+            log.info("nominatim %r failed: %s", q, e)
+        r = await c.get(PHOTON, params={"q": q, "limit": 1})
+        r.raise_for_status()
+        feats = r.json().get("features") or []
+    if not feats:
+        return None
+    f = feats[0]
+    pr, (lng, lat) = f.get("properties") or {}, f["geometry"]["coordinates"]
+    display = ", ".join(str(x) for x in [pr.get("name"), " ".join(str(y) for y in [pr.get("housenumber"), pr.get("street")] if y),
+                                         pr.get("city"), pr.get("state")] if x)
+    return {"lat": float(lat), "lng": float(lng), "display": display,
+            "osm_class": pr.get("osm_key"), "osm_type": pr.get("osm_value")}
+
+
+_SUFFIX = re.compile(r"\b(company|co\.?|inc\.?|ltd\.?|llc|limited|corp\.?|the)\b", re.I)
+
+
+def _name_variants(name: str) -> list[str]:
+    short = " ".join(_SUFFIX.sub(" ", name).split())
+    return [n for n in dict.fromkeys([name, short]) if n]
+
+
+async def _address_from_pages(url: str, html: str) -> Optional[str]:
+    """Look on contact / location pages for a street address."""
+    soup = BeautifulSoup(html or "", "html.parser")
+    host = urlparse(url).hostname
+    links = []
+    for a in soup.find_all("a", href=True):
+        href = urljoin(url, a["href"])
+        if urlparse(href).hostname == host and re.search(r"contact|location|visit|find|about|hours|stores?|cafes?",
+                                                         f"{a.get_text(' ', strip=True)} {href}", re.I):
+            links.append(href.split("#")[0])
+    for link in list(dict.fromkeys(links))[:3]:
+        try:
+            page = await fetch_page(link)
+        except Exception:
+            continue
+        m = _ADDR.search(page["text"])
+        if m:
+            return " ".join(m.group(0).split()).strip(" ,")
+    return None
+
+
+async def _overpass(query: str) -> list[dict]:
+    last: Exception | None = None
+    async with httpx.AsyncClient(timeout=40, headers={"User-Agent": UA}) as c:
+        for url in OVERPASS:
+            try:
+                r = await c.post(url, data={"data": query})
+                if r.status_code == 200 and r.headers.get("content-type", "").startswith("application/json"):
+                    return r.json().get("elements", [])
+                last = RuntimeError(f"{url}: HTTP {r.status_code}")
+            except Exception as e:
+                last = e
+    raise RuntimeError(f"OpenStreetMap search is busy, try again in a minute ({last})")
+
+
+async def nearby(lat: float, lng: float, category: str, radius: int) -> list[dict]:
+    tags = CATEGORY_TAGS.get(category) or CATEGORY_TAGS["cafe"]
+    parts = "".join(f'nwr["{k}"="{v}"](around:{radius},{lat},{lng});' for k, v in tags)
+    els = await _overpass(f"[out:json][timeout:25];({parts});out center tags 120;")
+    out = []
+    for e in els:
+        t = e.get("tags") or {}
+        name = t.get("name")
+        la = e.get("lat") or (e.get("center") or {}).get("lat")
+        lo = e.get("lon") or (e.get("center") or {}).get("lon")
+        if not name or la is None:
+            continue
+        site = t.get("website") or t.get("contact:website") or t.get("url") or t.get("brand:website")
+        if site and not site.startswith("http"):
+            site = "https://" + site.lstrip("/")
+        addr = " ".join(x for x in [t.get("addr:housenumber"), t.get("addr:street")] if x) or None
+        out.append({"name": name, "website": site, "phone": t.get("phone") or t.get("contact:phone"),
+                    "address": addr, "brand": t.get("brand"), "lat": float(la), "lng": float(lo),
+                    "distance_m": haversine_m(lat, lng, float(la), float(lo))})
+    return sorted(out, key=lambda x: x["distance_m"])
+
+
+def _pick(places: list[dict], us_name: str) -> list[dict]:
+    me = re.sub(r"[^a-z0-9]", "", us_name.lower())
+    seen, out = set(), []
+    for p in places:
+        key = re.sub(r"[^a-z0-9]", "", p["name"].lower())
+        if p["distance_m"] < 20 or (me and (key == me or (len(me) > 4 and me in key))):
+            continue                     # that's us
+        if key in seen:                  # one entry per chain: the nearest branch
+            continue
+        seen.add(key)
+        out.append(p)
+    # nearest first, but make sure ones with a website (prices we can read) get in
+    with_site = [p for p in out if p["website"]]
+    chosen = with_site[: MAX_COMPETITORS - 2]
+    for p in out:
+        if len(chosen) >= MAX_COMPETITORS:
+            break
+        if p not in chosen:
+            chosen.append(p)
+    return sorted(chosen, key=lambda x: x["distance_m"])
+
+
+def _slug(session: Session, name: str) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "competitor"
+    slug, n = base, 2
+    while session.exec(select(Competitor).where(Competitor.slug == slug)).first():
+        slug, n = f"{base}-{n}", n + 1
+    return slug
+
+
+# ---------------- the setup run ----------------
+async def run_setup(website: Optional[str], name: Optional[str], address: Optional[str]) -> None:
+    state.setup = {"running": True, "steps": [], "error": None}
+    emit("setup_progress", dict(state.setup))
+    try:
+        await _run(website, name, address)
+        state.setup["running"] = False
+        emit("setup_progress", dict(state.setup))
+    except Exception as e:
+        log.exception("setup failed")
+        state.setup.update(running=False, error=str(e)[:300])
+        emit("setup_progress", dict(state.setup))
+    emit("state_reset", {})
+
+
+async def _run(website: Optional[str], name: Optional[str], address: Optional[str]) -> None:
+    prof: dict[str, Any] = {}
+    our_items: list[dict] = []
+    site_html = ""
+    if website:
+        if "://" not in website:
+            website = "https://" + website.strip()
+        _progress("site", "running", f"Reading {urlparse(website).hostname}…")
+        try:
+            our_items, menu_url, page = await _read_prices(website)
+            prof = _site_profile(website, page["html"] if page else "", page["text"] if page else "")
+            site_html = page["html"] if page else ""
+            found = f"{len(our_items)} prices" if our_items else "no prices"
+            _progress("site", "done", f"Found {prof.get('name') or 'your site'}: {found}"
+                      + (f", address {prof['address']}" if prof.get("address") else ""))
+        except Exception as e:
+            _progress("site", "failed", f"Couldn't read your website ({str(e)[:120]}). Carrying on with what you typed.")
+    if name:
+        prof["name"] = name.strip()
+    if address:
+        prof["address"] = address.strip()
+    prof.setdefault("name", "Your business")
+    prof.setdefault("category", "cafe")
+
+    # where are we?
+    _progress("geo", "running", "Finding your location…")
+    loc = None
+    if prof.get("lat") is not None:
+        loc = {"lat": prof["lat"], "lng": prof["lng"], "display": prof.get("address")}
+    if not prof.get("address") and website and site_html:
+        prof["address"] = await _address_from_pages(website, site_html)
+    queries = [prof.get("address")] + [f"{n} {prof.get('address') or ''}".strip() for n in _name_variants(prof["name"])]
+    for q in queries:
+        if loc or not q:
+            continue
+        try:
+            loc = await geocode(q)
+        except Exception as e:
+            log.info("geocode %r failed: %s", q, e)
+    if loc is None and llm.available():   # last resort: ask Gemini + Google Search for the address
+        out = await llm.agenerate_grounded(
+            f"What is the street address of {prof['name']}" + (f" ({website})" if website else "") +
+            "? Reply with only the address, or NONE.", max_tokens=80)
+        addr = (out or {}).get("text", "").strip()
+        if addr and "NONE" not in addr.upper():
+            prof["address"] = addr
+            try:
+                loc = await geocode(addr)
+            except Exception as e:
+                log.info("geocode %r failed: %s", addr, e)
+    if loc is None:
+        raise RuntimeError("I couldn't work out where your business is. Add your street address and try again.")
+    prof["lat"], prof["lng"] = loc["lat"], loc["lng"]
+    if not prof.get("address") and loc.get("display"):
+        prof["address"] = ", ".join(x.strip() for x in loc["display"].split(",")[:3])
+    if loc.get("osm_type") in {t for _, t in sum(CATEGORY_TAGS.values(), [])} and not website:
+        prof["category"] = next(c for c, ts in CATEGORY_TAGS.items() if any(t == loc["osm_type"] for _, t in ts))
+    label = CATEGORY_LABEL.get(prof["category"], prof["category"])
+    _progress("geo", "done", f"You're at {prof.get('address') or (loc.get('display') or '').split(',')[0]} ({label})")
+
+    # who's around?
+    _progress("nearby", "running", f"Looking for other {label}s near you…")
+    places: list[dict] = []
+    radius = RADII[0]
+    for radius in RADII:
+        places = _pick(await nearby(prof["lat"], prof["lng"], prof["category"], radius), prof["name"])
+        if len(places) >= 4:
+            break
+    if not places:
+        raise RuntimeError(f"OpenStreetMap lists no other {label}s within {RADII[-1] // 1000} km of you.")
+    _progress("nearby", "done", f"Found {len(places)} {label}s within {radius:,} m")
+
+    # save: a fresh workspace for this business
+    with session_scope() as s:
+        wipe_db(s)
+        b = Business(name=prof["name"], website=website, address=prof.get("address"), lat=prof["lat"],
+                     lng=prof["lng"], category=prof["category"], radius_m=radius)
+        s.add(b)
+        now = utcnow()
+        for it in our_items:
+            if s.exec(select(OurMenuItem).where(OurMenuItem.product == it["product"])).first():
+                continue
+            s.add(OurMenuItem(product=it["product"], price=it["price"], size_oz=it.get("size_oz")))
+            s.add(Item(competitor_id=None, product=it["product"], price=it["price"], size_oz=it.get("size_oz"),
+                       source="us", observed_at=now))
+        for p in places:
+            s.add(Competitor(name=p["name"], slug=_slug(s, p["name"]), url=p["website"], phone=p["phone"],
+                             kind="web" if p["website"] else ("phone" if p["phone"] else "listed"),
+                             distance_m=p["distance_m"], status="ok" if not p["website"] else "checking"))
+            s.flush()
+        s.commit()
+        business.load(s)
+        brain.recompute_threats(s, emit_updates=False)
+    emit("state_reset", {})
+
+    # read their prices
+    to_scan = [p for p in places if p["website"]]
+    if not to_scan:
+        _progress("prices", "done", "None of them list a website on OpenStreetMap, so there are no prices to read yet.")
+        return
+    _progress("prices", "running", f"Reading prices from {len(to_scan)} websites…")
+    sem = asyncio.Semaphore(3)
+    got = 0
+
+    async def scan(p: dict) -> None:
+        try:
+            await _scan(p)
+        except Exception:
+            log.exception("scanning %s failed", p["name"])
+            with session_scope() as s:
+                c = s.exec(select(Competitor).where(Competitor.name == p["name"])).first()
+                if c and c.status == "checking":
+                    c.status = "error"
+                    s.add(c)
+                    s.commit()
+
+    async def _scan(p: dict) -> None:
+        nonlocal got
+        async with sem:
+            with session_scope() as s:
+                c = s.exec(select(Competitor).where(Competitor.name == p["name"])).first()
+                if not c:
+                    return
+                try:
+                    items, url, _ = await asyncio.wait_for(_read_prices(c.url), timeout=35)
+                except Exception as e:
+                    log.info("prices for %s failed: %s", c.name, e)
+                    items, url = [], c.url
+                if items:
+                    c.url = url                       # remember the page that has the menu
+                    s.add(c)
+                    s.commit()
+                    await engine.check_competitor(s, c)   # snapshot + prices, so later changes are detected
+                    got += 1
+                else:
+                    c.status = "no_prices"
+                    c.last_checked_at = utcnow()
+                    s.add(c)
+                    s.commit()
+                _progress("prices", "running", f"Reading prices… {got} of {len(to_scan)} websites had a menu with prices")
+                emit("state_reset", {})
+
+    await asyncio.gather(*(scan(p) for p in to_scan))
+    _progress("prices", "done", f"Got prices from {got} of {len(to_scan)} websites"
+              + ("" if got else ". Most café sites don't publish prices."))
+
+    # many local businesses don't publish prices on their own site: look for them on the web
+    if llm.available():
+        await _prices_from_web_search(prof)
+    with session_scope() as s:
+        brain.recompute_threats(s, emit_updates=True)
+    emit("state_reset", {})
+
+
+_PRICE_SEARCH_SYSTEM = (
+    "You find current menu prices for local businesses using Google Search (their menu, delivery apps, "
+    "reviews, social posts). Only report prices you actually saw in a search result. Never estimate. "
+    "Reply with ONLY a JSON object, no prose."
+)
+
+
+async def _prices_from_web_search(prof: dict) -> None:
+    with session_scope() as s:
+        have = {i.competitor_id for i in s.exec(select(Item).where(Item.competitor_id != None)).all()}  # noqa: E711
+        todo = [(c.id, c.name) for c in s.exec(select(Competitor)).all() if c.id not in have]
+        ours = [m.product for m in s.exec(select(OurMenuItem)).all()]
+    if not todo:
+        return
+    _progress("search", "running", f"Searching the web for prices at {len(todo)} places without a menu online…")
+    area = prof.get("address") or ""
+    focus = ", ".join(ours[:8]) or "their most popular items"
+    found = 0
+    sem = asyncio.Semaphore(3)
+
+    async def one(cid: int, name: str) -> None:
+        nonlocal found
+        async with sem:
+            out = await llm.agenerate_grounded(
+                f'Current prices at "{name}"' + (f" near {area}" if area else "") + f". Focus on: {focus}. "
+                'Return {"items":[{"product":"Latte","price":4.5,"size_oz":null}]} with only prices you found, '
+                'or {"items":[]}.', system=_PRICE_SEARCH_SYSTEM, max_tokens=500)
+        data = llm._parse_json(out["text"]) if out else None
+        items = []
+        for it in (data or {}).get("items", []) if isinstance(data, dict) else []:
+            try:
+                price = float(it["price"])
+                if 0 < price < 100 and it.get("product"):
+                    items.append({"product": normalize_product(str(it["product"])), "price": round(price, 2),
+                                  "size_oz": float(it["size_oz"]) if it.get("size_oz") else None})
+            except (KeyError, TypeError, ValueError):
+                continue
+        if not items or not out.get("sources"):
+            return                       # no sources = we can't show where a price came from
+        with session_scope() as s:
+            for it in items[:12]:
+                s.add(Item(competitor_id=cid, product=it["product"], price=it["price"], size_oz=it["size_oz"],
+                           source="search"))
+            s.commit()
+        found += 1
+        _progress("search", "running", f"Searching the web for prices… found some for {found} of {len(todo)}")
+        emit("state_reset", {})
+
+    await asyncio.gather(*(one(cid, name) for cid, name in todo))
+    _progress("search", "done", f"Found prices on the web for {found} of {len(todo)} places")

@@ -30,7 +30,7 @@ from .compat import (
     utc_now,
 )
 from .llm import call_claude_json, limit_sentences
-from ..config import OUR_NAME
+from ..business import our_name
 
 _INVESTMENT_RE = re.compile(
     r"\b("
@@ -170,7 +170,7 @@ def _build_compare_response(
 
         if comp_ref in ("us", "priya", "priyas-cafe", "priya's café"):
             price = _our_price_for(our_items, prod) or val
-            name = OUR_NAME
+            name = our_name()
             if prod and price is not None:
                 return f"{name}'s {prod} (${price:.2f})", price
             return h.get("label") or name, price
@@ -392,8 +392,8 @@ def _template_ask_answer(
             ch = changes[0]
             sources = [{"type": "change", "id": getattr(ch, "id", None), "label": getattr(ch, "summary", target_prod)}]
             return limit_sentences(getattr(ch, "summary", ""), 2), sources
-        return f"{OUR_NAME} currently prices {target_prod} at ${our_p:.2f}.", [
-            {"type": "menu", "id": target_prod, "label": f"{OUR_NAME} · {target_prod}"}
+        return f"{our_name()} currently prices {target_prod} at ${our_p:.2f}.", [
+            {"type": "menu", "id": target_prod, "label": f"{our_name()} · {target_prod}"}
         ]
 
     if target_comp is None:
@@ -600,7 +600,7 @@ def _ask_with_claude(
     }
 
     system_prompt = (
-        f"You are SignalGrid's point-and-ask analyst for {OUR_NAME}. "
+        f"You are SignalGrid's point-and-ask analyst for {our_name()}. "
         'In the user\'s question, "this", "here", and "that" refer to `hover` '
         '(and "compare these" refers to `hover` and `prev_hover`). '
         "Answer ONLY from the provided tracked JSON data. Never invent causes, prices, or facts. "

@@ -25,7 +25,7 @@ from .compat import (
 from .llm import call_claude_json, limit_sentences
 from .serializers import serialize_action, serialize_insight, serialize_threat
 from .threats import recompute_threats
-from ..config import OUR_NAME
+from ..business import our_name
 
 
 def fee_description(change: Any) -> str:
@@ -351,12 +351,12 @@ def _generate_insight_with_claude(
     }
 
     system_prompt = (
-        f"You are SignalGrid's competitive intelligence analyst for {OUR_NAME}. "
+        f"You are SignalGrid's competitive intelligence analyst for {our_name()}. "
         "Use ONLY the tracked data provided in JSON. Never invent numbers, dates, or causes. "
         "Describe the exact change kind accurately — NEVER say a competitor 'cut prices' when kind is "
         "fee_added, fee_removed, shrinkflation, or policy_changed. "
         "Return strict JSON with keys:\n"
-        f'- "insight": 1-2 plain-English sentences explaining what changed and how it compares to {OUR_NAME}.\n'
+        f'- "insight": 1-2 plain-English sentences explaining what changed and how it compares to {our_name()}.\n'
         '- "connection": at most ONE sentence linking this change to a real item in last_14d_signals or last_14d_changes '
         '(or null if there is no genuine link).\n'
         '- "cited_signal_ids": list of integer signal IDs you actually used in connection.\n'

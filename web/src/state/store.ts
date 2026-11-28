@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type {
   AnswerOut, ChangeOut, Competitor, HoverContext, InsightOut, OurMenuItem, PriceGrid,
-  QueryOut, ResearchCard, Signal, StateOut, ThreatOut,
+  Business, QueryOut, ResearchCard, SetupState, Signal, StateOut, ThreatOut,
 } from '@/lib/types'
 
 /**
@@ -77,6 +77,8 @@ interface Store {
   /** last approved action id, for the green "approved" state */
   justApproved: number | null
   queries: QueryEntry[]
+  business: Business | null
+  setup: SetupState
 }
 
 export const useStore = create<Store>(() => ({
@@ -99,6 +101,8 @@ export const useStore = create<Store>(() => ({
   debugOpen: false,
   justApproved: null,
   queries: loadQueries(),
+  business: null,
+  setup: { running: false, steps: [], error: null },
 }))
 
 export const set = useStore.setState
@@ -115,6 +119,8 @@ export function loadState(s: StateOut) {
     research: s.research ?? [],
     listening: !!s.listening,
     last_scan_at: s.last_scan_at ?? null,
+    business: s.business ?? null,
+    setup: s.setup ?? { running: false, steps: [], error: null },
     pendingChanges: [],
     mentions: [],
     loaded: true,

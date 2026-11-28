@@ -118,9 +118,8 @@ _RESEARCH_SYSTEM = (
 
 
 def _area() -> str:
-    from ..config import env
-    lat, lng = env("OUR_LAT"), env("OUR_LNG")
-    return env("OUR_AREA") or (f"near latitude {lat}, longitude {lng}" if lat and lng else "")
+    from ..business import our_area
+    return our_area()
 
 
 async def _research_entity(name: str, mention_id: int | None) -> dict[str, Any]:

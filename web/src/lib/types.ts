@@ -9,12 +9,12 @@ export interface Competitor {
   id: number
   name: string
   slug: string
-  kind: 'web' | 'phone' | 'seeded'
+  kind: 'web' | 'phone' | 'seeded' | 'listed'
   url: string | null
   phone: string | null
   distance_m: number | null
   last_checked_at: string | null
-  status: 'ok' | 'error' | 'checking'
+  status: 'ok' | 'error' | 'checking' | 'no_prices'
 }
 
 export interface OurMenuItem { id: number; product: string; price: number; size_oz: number | null }
@@ -137,7 +137,17 @@ export interface StateOut {
   research: ResearchCard[]
   listening: boolean
   last_scan_at: string | null
+  business?: Business | null
+  setup?: SetupState
 }
+
+/** The owner's business, set up from their website (backend/app/discover.py). */
+export interface Business {
+  name: string; website: string | null; address: string | null
+  lat: number | null; lng: number | null; category: string; radius_m: number
+}
+export interface SetupStep { key: string; status: 'running' | 'done' | 'failed'; text: string }
+export interface SetupState { running: boolean; steps: SetupStep[]; error: string | null }
 
 export interface HistorySeries { competitor: string; product: string; points: { at: string; price: number }[] }
 
@@ -158,6 +168,7 @@ export interface EventMap {
   answer: AnswerOut
   ui_action: UiAction
   listening: { on: boolean }
+  setup_progress: SetupState
   voice_command: { tool: string; text: string; at: string }
   speak: { text: string }
   error: { where: string; message: string }

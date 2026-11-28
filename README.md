@@ -29,7 +29,14 @@ Install with `make install`, then run `make dev`. The browser sends final Web Sp
 
 ## Using it with your own data
 
-The dashboard starts empty (`SEED_DEMO=false`). Type into the box on the right:
+The first screen asks for **your website**. SignalGrid then:
+
+1. Reads your site: name, address, type of business and any menu prices (schema.org data first, then page text).
+2. Finds your location with OpenStreetMap (Nominatim, then Photon for fuzzy names). No website, or no address on it? Type your name and street address instead.
+3. Looks up businesses of the same kind around you with the OpenStreetMap Overpass API (800 m, widening to 3 km), and adds the nearest 8 with their real distances.
+4. Reads each competitor's website for prices, following a "Menu" link when the homepage has none. With a Gemini key, it also searches Google for prices at places that don't publish them, keeping only prices it found with a source.
+
+No demo data is involved; "Change" in the top bar starts over with another business. Then type into the box on the right:
 
 - **Your prices:** “our latte is $4.75, cappuccino $4.50”. The grid compares every competitor against these.
 - **A competitor's website:** paste the link (their menu page works best). SignalGrid reads their prices now and rechecks every 30 minutes.

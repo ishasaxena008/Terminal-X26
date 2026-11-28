@@ -27,7 +27,7 @@ from .compat import (
 from .llm import call_claude_json
 from .serializers import build_price_grid, serialize_action
 from .threats import recompute_threats
-from ..config import OUR_NAME
+from ..business import our_name
 
 _KIND_KEYWORDS: dict[str, tuple[str, ...]] = {
     "promo": ("promo", "weekend", "special", "sat", "sun", "deal", "discount", "offer", "campaign"),
@@ -233,7 +233,7 @@ def _build_draft(session: Any, action: Any) -> dict[str, Any]:
     email: str | None = None
     llm_resp = call_claude_json(
         system_prompt=(
-            f"You draft concise, warm local-café marketing copy for {OUR_NAME}. "
+            f"You draft concise, warm local-café marketing copy for {our_name()}. "
             "Use ONLY the exact product and price provided — never invent discounts or prices. "
             "Return JSON with keys:\n"
             '- "promo_post": short Instagram/signage post (<= 200 chars).\n'
@@ -262,40 +262,40 @@ def _build_draft(session: Any, action: Any) -> dict[str, Any]:
     if not promo_post or not email:
         if kind == "promo" and new_price is not None:
             promo_post = promo_post or (
-                f"Weekend treat at {OUR_NAME}! Grab a fresh {prod_display} for ${new_price:.2f} "
+                f"Weekend treat at {our_name()}! Grab a fresh {prod_display} for ${new_price:.2f} "
                 f"this Saturday & Sunday. No surprise fees, just great coffee."
             )
             email = email or (
                 f"Subject: Weekend {prod_display} Special — ${new_price:.2f} Sat–Sun!\n\n"
                 f"Hi neighbor,\n\n"
-                f"Stop by {OUR_NAME} this weekend for our {prod_display} at ${new_price:.2f} "
+                f"Stop by {our_name()} this weekend for our {prod_display} at ${new_price:.2f} "
                 f"(Saturday & Sunday only). Same full-size pour and house-roasted beans — see you soon!\n\n"
-                f"— {OUR_NAME}"
+                f"— {our_name()}"
             )
         elif kind == "match" and new_price is not None:
             promo_post = promo_post or (
-                f"New everyday price at {OUR_NAME}: {prod_display} is now ${new_price:.2f}. "
+                f"New everyday price at {our_name()}: {prod_display} is now ${new_price:.2f}. "
                 f"Same locally roasted beans."
             )
             email = email or (
                 f"Subject: Lower everyday price on our {prod_display} (${new_price:.2f})\n\n"
                 f"Hi neighbor,\n\n"
-                f"Good news — we've updated our {prod_display} to ${new_price:.2f} every day at {OUR_NAME}. "
+                f"Good news — we've updated our {prod_display} to ${new_price:.2f} every day at {our_name()}. "
                 f"See you soon!\n\n"
-                f"— {OUR_NAME}"
+                f"— {our_name()}"
             )
         else:
             price_txt = f" (${our_price:.2f})" if our_price is not None else ""
             promo_post = promo_post or (
-                f"Small-batch roast, full-size pours, and zero surprise add-on fees at {OUR_NAME}. "
+                f"Small-batch roast, full-size pours, and zero surprise add-on fees at {our_name()}. "
                 f"Come grab your {prod_display}{price_txt} today!"
             )
             email = email or (
-                f"Subject: Why regulars stick with {OUR_NAME}\n\n"
+                f"Subject: Why regulars stick with {our_name()}\n\n"
                 f"Hi neighbor,\n\n"
                 f"Thanks for supporting your neighborhood café. We're keeping our {prod_display} "
                 f"full-sized, freshly roasted, and free of sneaky add-on fees.\n\n"
-                f"— {OUR_NAME}"
+                f"— {our_name()}"
             )
 
     draft: dict[str, Any] = {

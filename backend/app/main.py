@@ -57,9 +57,15 @@ events.add_hook(_grid_after_scan)
 async def lifespan(app: FastAPI):
     init_db()
     with new_session() as s:
+        from . import business
+        from .db import wipe_db
         if SEED_DEMO and s.exec(select(Competitor)).first() is None:
             log.info("empty DB - seeding demo data (SEED_DEMO=true)")
             seed.seed(s)
+        elif not SEED_DEMO and business.load(s) is None and s.exec(select(Competitor)).first() is not None:
+            log.info("demo data left over and no business set up - clearing it (SEED_DEMO=false)")
+            wipe_db(s)
+        business.load(s)
     await events.start()
     if WATCHER_ENABLED:
         try:

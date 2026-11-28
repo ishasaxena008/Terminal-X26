@@ -192,6 +192,20 @@ def ask(body: schemas.AskIn, session: Session = Depends(get_session)):
     return out
 
 
+@router.post("/setup", dependencies=auth)
+async def setup(body: schemas.SetupIn):
+    """Set up from the owner's website (and/or name + address): find nearby competitors. Runs in the
+    background; progress arrives as `setup_progress` events, then `state_reset`. See app/discover.py."""
+    from .. import discover
+    if state.setup.get("running"):
+        raise HTTPException(409, "setup is already running")
+    if not (body.website or body.address or body.name):
+        raise HTTPException(422, "give a website, or a business name and address")
+    state.setup = {"running": True, "steps": [], "error": None}
+    asyncio.create_task(discover.run_setup(body.website, body.name, body.address))
+    return {"ok": True}
+
+
 @router.post("/query", dependencies=auth)
 async def query(body: schemas.QueryIn, session: Session = Depends(get_session)):
     """The type-anything box: a website, our prices, "research X", or a question. See app/query.py."""
@@ -232,6 +246,9 @@ def reset(session: Session = Depends(get_session)):
     wipe_db(session)
     if SEED_DEMO:
         seed.seed(session)
+    from .. import business
+    business.load(session)
+    state.setup = {"running": False, "steps": [], "error": None}
     state.reset()
     emit("listening", {"on": False})
     emit("state_reset", {})

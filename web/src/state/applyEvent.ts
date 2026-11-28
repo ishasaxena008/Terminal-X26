@@ -107,6 +107,9 @@ export function applyEvent(evt: LiveEvent) {
     case 'ui_action':
       applyUiAction(evt.payload)
       break
+    case 'setup_progress':
+      set({ setup: evt.payload })
+      break
     case 'listening':
       set({ listening: evt.payload.on })
       break

@@ -1,9 +1,10 @@
-import { Volume2, VolumeX } from 'lucide-react'
+import { MapPin, Volume2, VolumeX } from 'lucide-react'
+import { api } from '@/lib/api'
 import { useEffect, useState } from 'react'
 import { timeAgo } from '@/lib/format'
 import { setMuted } from '@/lib/speech'
 import { cx } from '@/lib/ui'
-import { useStore } from '@/state/store'
+import { toast, useStore } from '@/state/store'
 import { ListenButton } from '@/features/insights/ListenButton'
 
 function Mark() {
@@ -22,7 +23,7 @@ export function TopBar() {
   const muted = useStore((s) => s.muted)
   const mode = useStore((s) => s.mode)
   const online = useStore((s) => s.backendOnline)
-  const ourName = useStore((s) => s.grid?.columns.find((c) => c.is_us)?.name)
+  const biz = useStore((s) => s.business)
   const [, tick] = useState(0)
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 15000); return () => clearInterval(t) }, [])
 
@@ -40,7 +41,7 @@ export function TopBar() {
       <div className="flex items-center gap-2.5 text-ink">
         <Mark />
         <span className="text-[1.05rem] font-semibold tracking-[-0.01em]">SignalGrid</span>
-        {ourName && <span className="text-[1.05rem] text-ink-3">/ {ourName}</span>}
+        {biz && <span className="text-[1.05rem] text-ink-3">/ {biz.name}</span>}
       </div>
       <div className="flex items-center gap-2 text-sm text-ink-2">
         <span
@@ -50,6 +51,21 @@ export function TopBar() {
         {status}
       </div>
       <div className="ml-auto flex items-center gap-1.5">
+        {biz && (
+          <button
+            onClick={() => {
+              if (window.confirm(`Start over with a different business? This clears ${biz.name}'s competitors and history.`)) {
+                api.reset().catch((e) => toast(`Couldn't reset: ${e.message}`, 'error'))
+              }
+            }}
+            title={biz.address ?? undefined}
+            className="hidden h-9 max-w-[18rem] cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm text-ink-2 transition-colors duration-150 hover:bg-ink/5 hover:text-ink lg:flex"
+          >
+            <MapPin size={15} strokeWidth={1.75} aria-hidden className="shrink-0" />
+            <span className="truncate">{biz.address ?? 'Location'}</span>
+            <span className="shrink-0 text-ink-3">· Change</span>
+          </button>
+        )}
         {mode === 'mock' && <span className="rounded-md bg-amber-soft px-2 py-0.5 text-xs font-medium text-amber">Sample data</span>}
         <ListenButton />
         <button

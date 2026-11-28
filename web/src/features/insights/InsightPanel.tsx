@@ -5,6 +5,7 @@ import { AlertCard, PendingChangeCard } from '@/features/alerts/AlertCard'
 import { ApprovalCard } from '@/features/alerts/ApprovalCard'
 import { cx, Skeleton } from '@/lib/ui'
 import { useStore } from '@/state/store'
+import { SetupProgress } from '@/features/setup/Setup'
 import { Composer } from './Composer'
 import { QueryCard } from './QueryCard'
 import { ResearchCard } from './ResearchCard'
@@ -27,6 +28,7 @@ export function InsightPanel({ className }: { className?: string }) {
   const queries = useStore((s) => s.queries)
   const loaded = useStore((s) => s.loaded)
   const justApproved = useStore((s) => s.justApproved)
+  const setupRunning = useStore((s) => s.setup.running)
 
   const approval = useMemo(() => {
     const all = insights.flatMap((i) => i.actions)
@@ -61,6 +63,7 @@ export function InsightPanel({ className }: { className?: string }) {
     <section className={cx('flex min-h-0 flex-col overflow-hidden rounded-xl border border-transparent bg-panel-2 shadow-[var(--shadow-card)]', className)}>
       <Composer />
       <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3">
+        {setupRunning && <SetupProgress compact />}
         <AnimatePresence initial={false}>{approval && <ApprovalCard key={`ap${approval.id}`} action={approval} />}</AnimatePresence>
         {!loaded && entries.length === 0 ? (
           [0, 1, 2].map((i) => <Skeleton key={i} className="h-24 w-full rounded-xl" />)
