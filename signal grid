@@ -1,0 +1,57 @@
+**SignalGrid** is a live market-intelligence web app that constantly monitors competitors' websites, detects exact price or product changes, calculates how those changes affect your business, and lets you steer the entire radar hands-free using **VoiceOS**.
+
+### 1. What It Does (In Simple Terms)
+
+Founders and sales teams waste hours manually checking competitor websites for price drops, new features, or hidden policy changes—and by the time they notice, they have already lost deals.
+
+* **The Web App (SignalGrid):** A live command dashboard showing your company's metrics side-by-side against competitors. In the background, live web agents (**Nimble**) continuously scan competitor pages, highlight exact text/price diffs in green or red, and alert you when a rival undercuts you.
+* **The VoiceOS Control Layer:** While reading any competitor webpage or reviewing your dashboard, you never have to copy-paste URLs or click through forms. You issue short OS commands through **VoiceOS** (*"Track pricing on this page,"* *"Compare against our Pro tier,"* *"Draft a counter-offer email and push to CRM"*), and the dashboard updates live on screen.
+
+---
+
+### 2. High-Impact Features You Can Add (To Impress Technical Judges)
+
+To make sure technical judges see a deep, real product rather than a basic scraper, add these three smart layers:
+
+1. **Automated "Win-Back" Counter-Play Engine (Plyxl Integration):**
+* *What it does:* When SignalGrid detects a competitor dropped their price by 20%, it doesn't just show a red warning—it automatically finds active sales deals in your CRM (**Plyxl**) who are evaluating that competitor and drafts tailored counter-proposals.
+* *Voice command:* *"Run counter-play on Acme Corp's price drop."*
+
+
+2. **Hidden Change & "Dark Pattern" Diff Detector (Nimble Integration):**
+* *What it does:* Companies often hide fee increases or API limits in small print. SignalGrid saves snapshots of competitor pages and shows a side-by-side visual redline diff (like legal contract tracking) whenever wording changes.
+* *Voice command:* *"Show me what changed on their pricing page since last week."*
+
+
+3. **Instant Battlecard Generator for Live Calls:**
+* *What it does:* When a salesperson is on a live call and a prospect mentions a competitor, they speak one VoiceOS command (*"Pull up battlecard for [Competitor]"*). SignalGrid immediately pops up a 3-bullet cheat sheet on the dashboard comparing live verified specs, weaknesses, and objection handlers.
+
+
+4. **Live Impact Simulator ("What-If" Slider):**
+* *What it does:* A visual panel on the dashboard showing estimated monthly revenue at risk if you don't match a competitor's new price—and what happens to your profit margins if you do.
+
+
+
+---
+
+### 3. Sponsor Alignment (Hitting Multiple Tracks at Once)
+
+| Sponsor | Role in SignalGrid | Why Judges Care |
+| --- | --- | --- |
+| **VoiceOS** | Hands-free OS command layer (`track_url`, `run_counterplay`, `show_diff`, `pull_battlecard`). | Demonstrates ambient, zero-UI control while browsing real competitor websites. |
+| **Nimble** | Real-time Web Search Agents that scrape and structure messy competitor pricing pages cleanly. | Uses Nimble's exact core product as the live data engine. |
+| **Plyxl** | Pushes competitive alerts, battlecards, and automated follow-up tasks straight into CRM/email. | Completes the "last mile" business workflow automatically. |
+| **PostHog** | Tracks which competitive battlecards and counter-offers actually help win deals (A/B testing). | Adds closed-loop analytics so the system learns which responses work best. |
+
+---
+
+### 4. Exact 5-Hour Build Blueprint (For Your Technical Teammates)
+
+* **Hour 1 — Live Dashboard UI (React + Tailwind):** Build a clean dark-mode 3-panel war room: **Left** = Monitored Competitors & Live Price Matrix; **Center** = Visual Redline Diff Viewer (old vs. new text/price); **Right** = Automated Counter-Actions & Revenue Impact.
+* **Hour 2 — Live Web Scraper & Diff Engine (FastAPI + Nimble):** Connect **Nimble** (with a fast Playwright/BeautifulSoup fallback for local/demo reliability) to fetch a live webpage, extract pricing tiers as structured JSON, compare against the previous snapshot, and broadcast updates to the UI via WebSockets.
+* **Hour 3 — VoiceOS MCP Integration:** Build 4 clean MCP tools in `/voiceos` (`track_current_page`, `compare_tiers`, `trigger_counterplay`, `show_battlecard`) that call your backend API and return crisp VoiceOS result cards.
+* **Hour 4 — Counter-Play & Demo Seeding:** Pre-seed 2 realistic competitors with historical snapshots (so the visual diff viewer works immediately on load), plus 1 live URL you will scrape and mutate live on stage. Wire **Plyxl** / **PostHog** event logging.
+* **Hour 5 — 2-Minute Live Demo Rehearsal:**
+1. Open a real competitor pricing page in your browser alongside SignalGrid.
+2. Say via VoiceOS: *"Track pricing on this page and compare it to our Pro plan."* $\rightarrow$ Judges watch SignalGrid scrape the live page, populate the comparison table, and highlight a 15% price undercut in red.
+3. Say: *"Generate a battlecard and push counter-offers to affected deals."* $\rightarrow$ Watch the battlecard appear and **Plyxl** queue the CRM tasks live.
