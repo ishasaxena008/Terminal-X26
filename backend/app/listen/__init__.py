@@ -1,55 +1,136 @@
-"""Listening -> mentions -> research cards.
+"""Opt-in listening -> mention extraction -> persisted research cards.
 
->>> PERSON 6 OWNS THIS PACKAGE. <<<  Person 1's stub with CONTRACT §C.8 signatures + minimal behaviour.
-
-Integration notes from Person 1:
-- The request session closes when /api/mentions returns. For background research use
-  `asyncio.create_task(...)` + `with app.db.session_scope() as s:` inside the task.
-- LLM: use app.llm (Gemini) with a regex fallback. Never store transcripts.
-- Emit research cards with schemas.research_out(card).
+Person 1 owns the shared Gemini wrapper, database session lifecycle, event hub,
+models, and serializers. This module owns the listening workflow and deliberately
+keeps a truthful ``not_found`` fallback when no verified research is available.
 """
+
+from __future__ import annotations
+
+import asyncio
 import re
+from datetime import timedelta
+from typing import Any
 
 from sqlmodel import select
 
-from .. import schemas, state
+from .. import llm, schemas, state
+from ..db import session_scope
 from ..events import emit
-from ..models import Competitor, Mention, ResearchCard
-
-_NAME = re.compile(r"((?:[A-Z][\w'’&]+\s?){1,3}(?:Caf[eé]|Coffee|Bakery|Roasters|Espresso|Tea))"
-                   r"|(?:caf[eé]|coffee shop|bakery)\s+(?:called|named)\s+((?:[A-Z][\w'’&]+\s?){1,3})")
+from ..models import Competitor, Mention, ResearchCard, utcnow
 
 
-def _extract(text: str) -> list[str]:
-    out = []
-    for m in _NAME.finditer(text or ""):
-        name = (m.group(1) or m.group(2) or "").strip(" .,")
-        if name and name not in out:
-            out.append(name)
-    return out
+_BUSINESS_WORDS = r"café|cafe|coffee|bakery|roastery|roasters|espresso|tea"
+_CALLED = re.compile(
+    rf"(?i:called|named)\s+(?P<name>[A-Z][\w'’&.-]*(?:\s+[A-Z][\w'’&.-]*){{0,4}})\s+(?P<kind>(?i:{_BUSINESS_WORDS}))\b",
+)
+_DIRECT = re.compile(
+    rf"\b([A-Z][\w'’&.-]*(?:\s+[A-Z][\w'’&.-]*){{0,3}}\s+(?i:{_BUSINESS_WORDS}))\b",
+)
 
 
-async def handle_mention(session, text: str, source: str) -> list[str]:
-    """Returns NEW entity names. Stub: regex extraction + an honest 'not researched yet' card."""
-    tracked = {c.name.lower() for c in session.exec(select(Competitor)).all()}
-    seen = {m.entity.lower() for m in session.exec(select(Mention)).all()}
-    new = [e for e in _extract(text) if e.lower() not in tracked and e.lower() not in seen]
-    for entity in new:
-        m = Mention(entity=entity, source=source)
-        session.add(m)
-        session.commit()
-        session.refresh(m)
-        emit("mention_detected", {"entity": entity, "source": source})
-        card = ResearchCard(mention_id=m.id, name=entity, status="not_found",
-                            summary="Research isn't wired up yet (stub). No facts found.")
+def _regex_entities(text: str) -> list[str]:
+    candidates: list[str] = []
+    for match in _CALLED.finditer(text or ""):
+        name = match.group("name").strip()
+        kind = match.group("kind").strip()
+        # “Pilot Coffee” is commonly the full brand; “Maple Crumb bakery” is
+        # normally spoken with bakery as a category, not as part of the name.
+        candidates.append(name if kind.casefold() in {"café", "cafe", "bakery"} else f"{name} {kind}")
+    for match in _DIRECT.finditer(text or ""):
+        candidates.append(match.group(1).strip(" .,!?"))
+
+    result: list[str] = []
+    seen: set[str] = set()
+    for candidate in candidates:
+        key = re.sub(r"\s+", " ", candidate).strip().casefold()
+        if key and key not in seen:
+            seen.add(key)
+            result.append(re.sub(r"\s+", " ", candidate).strip())
+    return result
+
+
+async def _extract_entities(text: str) -> list[str]:
+    """Use Gemini for strict extraction, then fall back to the demo-safe regex."""
+    result = await llm.agenerate_json(
+        f"Transcript: {text}",
+        system=(
+            "Extract only names of cafés, bakeries, coffee shops, roasteries, tea shops, "
+            "or food/drink businesses. Ignore people and unrelated words."
+        ),
+        schema_hint='{"entities":["business name"]}',
+        timeout=4,
+        max_tokens=300,
+    )
+    if isinstance(result, dict) and isinstance(result.get("entities"), list):
+        entities = [str(value).strip() for value in result["entities"] if str(value).strip()]
+        if entities:
+            return list(dict.fromkeys(entities))
+    return _regex_entities(text)
+
+
+def _not_found_card(name: str, mention_id: int | None) -> dict[str, Any]:
+    return {
+        "mention_id": mention_id,
+        "name": name,
+        "status": "not_found",
+        "summary": f"I found a mention of {name}, but no verified public details yet.",
+        "distance_m": None,
+        "prices": [],
+        "news": [],
+        "threat_estimate": None,
+    }
+
+
+async def _research_entity(name: str, mention_id: int | None) -> dict[str, Any]:
+    """Return verified research or an honest fallback; never invent facts."""
+    return _not_found_card(name, mention_id)
+
+
+async def _research_and_save(name: str, mention_id: int) -> None:
+    """Background task with its own DB session, per Person 1's contract."""
+    card_data = await _research_entity(name, mention_id)
+    with session_scope() as session:
+        card = session.exec(select(ResearchCard).where(ResearchCard.mention_id == mention_id)).first()
+        if card is None:
+            card = ResearchCard(mention_id=mention_id, name=name)
+        card.name = name
+        card.status = card_data.get("status", "not_found")
+        card.summary = card_data.get("summary", "No verified public details found.")
+        card.distance_m = card_data.get("distance_m")
+        card.prices = list(card_data.get("prices") or [])
+        card.news = list(card_data.get("news") or [])
+        card.threat_estimate = card_data.get("threat_estimate")
         session.add(card)
         session.commit()
         session.refresh(card)
-        emit("research_ready", schemas.research_out(card))
-    return new
+        payload = schemas.research_out(card)
+    emit("research_ready", payload)
+
+
+async def handle_mention(session, text: str, source: str) -> list[str]:
+    """Persist new entities, emit immediate events, and research in the background."""
+    extracted = await _extract_entities(text)
+    cutoff = utcnow() - timedelta(hours=1)
+    tracked = {c.name.casefold() for c in session.exec(select(Competitor)).all()}
+    recent = {m.entity.casefold() for m in session.exec(select(Mention).where(Mention.first_seen >= cutoff)).all()}
+    entities = [entity for entity in extracted if entity.casefold() not in tracked and entity.casefold() not in recent]
+
+    for entity in entities:
+        mention = Mention(entity=entity, source=source)
+        session.add(mention)
+        session.commit()
+        session.refresh(mention)
+        emit("mention_detected", {"entity": entity, "source": source})
+        asyncio.create_task(_research_and_save(entity, mention.id))
+    return entities
 
 
 def set_listening(on: bool) -> bool:
+    """Set opt-in listening state; transcript text is never persisted."""
     state.listening = bool(on)
-    emit("listening", {"on": bool(on)})
-    return bool(on)
+    emit("listening", {"on": state.listening})
+    return state.listening
+
+
+__all__ = ["handle_mention", "set_listening"]
