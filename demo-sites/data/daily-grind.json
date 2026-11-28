@@ -1,0 +1,52 @@
+{
+  "name": "Daily Grind",
+  "tagline": "Fuel for the downtown hustle.",
+  "address": "Church St, Toronto (demo)",
+  "items": [
+    {
+      "product": "Latte",
+      "price": 4.75,
+      "size_oz": 12
+    },
+    {
+      "product": "Cappuccino",
+      "price": 4.25,
+      "size_oz": 8
+    },
+    {
+      "product": "Drip Coffee",
+      "price": 2.75,
+      "size_oz": 12
+    },
+    {
+      "product": "Cold Brew",
+      "price": 4.95,
+      "size_oz": 16
+    },
+    {
+      "product": "Matcha Latte",
+      "price": 5.25,
+      "size_oz": 12
+    },
+    {
+      "product": "Croissant",
+      "price": 3.5,
+      "size_oz": null
+    },
+    {
+      "product": "Blueberry Muffin",
+      "price": 3.25,
+      "size_oz": 4
+    },
+    {
+      "product": "Breakfast Sandwich",
+      "price": 7.5,
+      "size_oz": null
+    }
+  ],
+  "fees": [],
+  "policies": [
+    "Student discount: 10% off with a valid ID.",
+    "Mobile orders ready in 5 minutes."
+  ]
+}
