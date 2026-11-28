@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "id": "com.signalgrid.analyst",
   "version": "0.1.0",
-  "name": "SignalGrid",
+  "name": "Watchdog",
   "summary": "The analyst that listens: watch competitor prices, get alerts, act by voice.",
   "publisher": {
     "id": "pub_signalgrid",
-    "name": "SignalGrid team"
+    "name": "Watchdog team"
   },
   "icon": "icon.svg",
   "runtime": {
@@ -21,7 +21,7 @@
     "fields": [
       {
         "key": "API_TOKEN",
-        "label": "SignalGrid API token",
+        "label": "Watchdog API token",
         "secret": true,
         "placeholder": "devtoken",
         "required": true
@@ -31,7 +31,7 @@
   "preferences": [
     {
       "name": "API_URL",
-      "title": "SignalGrid backend URL",
+      "title": "Watchdog backend URL",
       "type": "text",
       "required": true,
       "default": "http://localhost:8000",
@@ -68,7 +68,7 @@
     {
       "name": "show",
       "title": "Control the dashboard",
-      "description": "Use when the user wants to change what the SignalGrid dashboard shows: \"show me Daily Grind over the last month\", \"go back\", \"full screen the chart\", \"compare these\", \"zoom in\", \"filter to lattes\". Read-only (only changes the view).",
+      "description": "Use when the user wants to change what the Watchdog dashboard shows: \"show me Daily Grind over the last month\", \"go back\", \"full screen the chart\", \"compare these\", \"zoom in\", \"filter to lattes\". Read-only (only changes the view).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -102,7 +102,7 @@
     {
       "name": "listen",
       "title": "Listening mode",
-      "description": "Use when the user says start listening / stop listening, or turn listening on or off. Turns SignalGrid's visible listen mode on or off.",
+      "description": "Use when the user says start listening / stop listening, or turn listening on or off. Turns Watchdog's visible listen mode on or off.",
       "inputSchema": {
         "type": "object",
         "properties": {
