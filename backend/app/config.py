@@ -23,7 +23,7 @@ def env_bool(key: str, default: bool) -> bool:
 
 
 API_TOKEN = env("API_TOKEN", "devtoken")
-DEMO_SITE_URL = env("DEMO_SITE_URL", "http://localhost:8200").rstrip("/")
+DEMO_SITE_URL = env("DEMO_SITE_URL", "http://127.0.0.1:8200").rstrip("/")
 PUBLIC_BACKEND_URL = env("PUBLIC_BACKEND_URL", "")
 WATCH_INTERVAL_SECONDS = float(env("WATCH_INTERVAL_SECONDS", "10"))
 WATCHER_ENABLED = env_bool("WATCHER_ENABLED", True)
