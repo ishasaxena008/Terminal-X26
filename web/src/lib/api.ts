@@ -1,0 +1,83 @@
+// Typed client for every §C.6 endpoint. In mock mode the same calls are answered by lib/mock/backend.ts.
+import { get } from '@/state/store'
+import { API_BASE, API_TOKEN } from './config'
+import { mock } from './mock/backend'
+import type {
+  ActionOut, AnswerOut, ChangeOut, Competitor, HistorySeries, HoverContext, InsightOut, PriceGrid,
+  ResearchCard, Signal, StateOut, ThreatOut, UiAction,
+} from './types'
+
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) { super(message); this.status = status }
+}
+
+async function req<T>(method: 'GET' | 'POST', path: string, body?: unknown, timeoutMs = 10000): Promise<T> {
+  const ctrl = new AbortController()
+  const t = setTimeout(() => ctrl.abort(), timeoutMs)
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      method,
+      signal: ctrl.signal,
+      headers: {
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(method === 'POST' ? { Authorization: `Bearer ${API_TOKEN}` } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : method === 'POST' ? '{}' : undefined,
+    })
+    if (!res.ok) {
+      const text = await res.text().catch(() => '')
+      let msg = text || res.statusText
+      try { const d = JSON.parse(text)?.detail; if (d) msg = typeof d === 'string' ? d : JSON.stringify(d) } catch { /* not JSON */ }
+      throw new ApiError(res.status, msg)
+    }
+    return (await res.json()) as T
+  } finally {
+    clearTimeout(t)
+  }
+}
+
+const isMock = () => get().mode === 'mock'
+const qs = (o: Record<string, string | number | undefined>) => {
+  const p = new URLSearchParams()
+  Object.entries(o).forEach(([k, v]) => v !== undefined && v !== '' && p.set(k, String(v)))
+  const s = p.toString()
+  return s ? `?${s}` : ''
+}
+
+export const api = {
+  /** Always hits the real backend (used to detect whether it is up). */
+  health: (timeoutMs = 2500) => req<{ ok: boolean }>('GET', '/health', undefined, timeoutMs),
+
+  state: () => (isMock() ? mock.state() : req<StateOut>('GET', '/state')),
+  competitors: () => (isMock() ? mock.competitors() : req<Competitor[]>('GET', '/competitors')),
+  addCompetitor: (body: { name: string; url?: string; phone?: string }) =>
+    isMock() ? mock.addCompetitor(body) : req<Competitor>('POST', '/competitors', body),
+  scan: (slug: string) =>
+    isMock() ? mock.scan(slug) : req<{ changes: ChangeOut[] }>('POST', `/scan/${encodeURIComponent(slug)}`, undefined, 22000),
+  prices: (product?: string) =>
+    isMock() ? mock.state().then((s) => s.grid) : req<PriceGrid>('GET', `/prices${qs({ product })}`),
+  history: (q: { competitor?: string; product?: string; days?: number } = {}) =>
+    isMock() ? mock.history(q) : req<HistorySeries[]>('GET', `/history${qs({ competitor: q.competitor, product: q.product, days: q.days ?? 30 })}`),
+  changes: () => (isMock() ? mock.state().then((s) => s.insights.map((i) => i.change)) : req<ChangeOut[]>('GET', '/changes')),
+  signals: () => (isMock() ? mock.state().then((s) => s.signals) : req<Signal[]>('GET', '/signals')),
+  threats: () => (isMock() ? mock.state().then((s) => s.threats) : req<ThreatOut[]>('GET', '/threats')),
+  insights: () => (isMock() ? mock.state().then((s) => s.insights) : req<InsightOut[]>('GET', '/insights')),
+
+  select: (body: { action_id?: number; option_text?: string }) =>
+    isMock() ? mock.select(body) : req<ActionOut>('POST', '/actions/select', body),
+  approve: (action_id?: number) =>
+    isMock() ? mock.approve({ action_id }) : req<ActionOut>('POST', '/approve', action_id != null ? { action_id } : {}),
+  deny: (action_id?: number) =>
+    isMock() ? mock.deny({ action_id }) : req<ActionOut>('POST', '/deny', action_id != null ? { action_id } : {}),
+
+  context: (ctx: HoverContext) => (isMock() ? mock.context() : req<{ ok: boolean }>('POST', '/context', ctx, 3000)),
+  ask: (question: string) => (isMock() ? mock.ask({ question }) : req<AnswerOut>('POST', '/ask', { question }, 15000)),
+  ui: (command: string) => (isMock() ? mock.ui({ command }) : req<UiAction>('POST', '/ui', { command })),
+  mentions: (text: string, source: 'listen' | 'dictation' | 'debug') =>
+    isMock() ? mock.mentions({ text, source }) : req<{ entities: string[] }>('POST', '/mentions', { text, source }),
+  research: () => (isMock() ? mock.research() : req<ResearchCard[]>('GET', '/research')),
+  listen: (on: boolean) => (isMock() ? mock.listen({ on }) : req<{ on: boolean }>('POST', '/listen', { on })),
+  briefing: () => (isMock() ? mock.briefing() : req<{ text: string; sentences: string[] }>('GET', '/briefing')),
+  reset: () => (isMock() ? mock.reset() : req<{ ok: boolean }>('POST', '/reset')),
+}

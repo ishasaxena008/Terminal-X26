@@ -1,18 +1,25 @@
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
+import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
+import { fileURLToPath, URL } from 'node:url'
+import { defineConfig, loadEnv } from 'vite'
 
-// /api and /ws are proxied to the backend, so any laptop on the LAN can open http://<demo-machine-ip>:5173
-const backend = process.env.BACKEND_URL || "http://localhost:8000";
-
-export default defineConfig({
-  plugins: [react()],
-  envDir: "..",
-  server: {
-    host: true,
-    port: 5173,
-    proxy: {
-      "/api": { target: backend, changeOrigin: true },
-      "/ws": { target: backend.replace(/^http/, "ws"), ws: true },
+// The browser always talks to same-origin /api and /ws; Vite proxies them to the backend.
+// That way laptops on the LAN can open http://<presenter-ip>:5173 with no CORS or localhost issues.
+export default defineConfig(({ mode }) => {
+  const env = { ...loadEnv(mode, '..', ''), ...loadEnv(mode, '.', '') }
+  const backend = env.BACKEND_URL || 'http://localhost:8000'
+  return {
+    plugins: [react(), tailwindcss()],
+    resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+    server: {
+      host: true,
+      port: 5173,
+      // allow importing ../shared/fixtures (Person 1) when it exists
+      fs: { allow: ['..'] },
+      proxy: {
+        '/api': { target: backend, changeOrigin: true },
+        '/ws': { target: backend.replace(/^http/, 'ws'), ws: true, changeOrigin: true },
+      },
     },
-  },
-});
+  }
+})

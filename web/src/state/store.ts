@@ -1,0 +1,136 @@
+import { create } from 'zustand'
+import type {
+  AnswerOut, ChangeOut, Competitor, HoverContext, InsightOut, OurMenuItem, PriceGrid,
+  ResearchCard, Signal, StateOut, ThreatOut,
+} from '@/lib/types'
+
+/**
+ * Dashboard view. Person 6's timeline reads `view.competitor`, `view.product`, `view.days`
+ * and `view.fullscreen === 'timeline'`. Voice `ui_action` events change it (see state/view.ts).
+ */
+export interface ViewState {
+  competitor: string | null // slug, null = all
+  product: string
+  days: number
+  fullscreen: 'timeline' | 'grid' | null
+  compare: string[] | null // slugs
+  open: string | null // 'alerts' | 'research' | competitor slug
+}
+export const DEFAULT_VIEW: ViewState = {
+  competitor: null, product: 'Latte', days: 30, fullscreen: null, compare: null, open: null,
+}
+
+export interface Toast { id: number; kind: 'voice' | 'ui' | 'error' | 'info' | 'success'; text: string; ttl: number }
+export interface Mention { entity: string; source: string; at: string }
+export interface AnswerBubble extends AnswerOut { id: number; question?: string; rings: string[] }
+
+export type Mode = 'connecting' | 'live' | 'mock'
+
+interface Store {
+  mode: Mode
+  wsConnected: boolean
+  loaded: boolean
+  backendOnline: boolean
+
+  our_menu: OurMenuItem[]
+  competitors: Competitor[]
+  grid: PriceGrid | null
+  threats: ThreatOut[]
+  insights: InsightOut[]
+  signals: Signal[]
+  research: ResearchCard[]
+  listening: boolean
+  last_scan_at: string | null
+
+  /** change_detected events whose insight hasn't arrived yet */
+  pendingChanges: ChangeOut[]
+  mentions: Mention[]
+  /** "slug|product" → expiry ms */
+  flashing: Record<string, number>
+  scanning: Record<string, boolean>
+
+  hover: HoverContext | null
+  prevHover: HoverContext | null
+  askPending: { question?: string; rings: string[]; since: number } | null
+  answer: AnswerBubble | null
+
+  view: ViewState
+  viewHistory: ViewState[]
+  highlight: { key: string; until: number } | null
+
+  toasts: Toast[]
+  muted: boolean
+  debugOpen: boolean
+  /** last approved action id, for the green "approved" state */
+  justApproved: number | null
+}
+
+export const useStore = create<Store>(() => ({
+  mode: 'connecting',
+  wsConnected: false,
+  loaded: false,
+  backendOnline: false,
+
+  our_menu: [], competitors: [], grid: null, threats: [], insights: [], signals: [], research: [],
+  listening: false, last_scan_at: null,
+
+  pendingChanges: [], mentions: [], flashing: {}, scanning: {},
+
+  hover: null, prevHover: null, askPending: null, answer: null,
+
+  view: DEFAULT_VIEW, viewHistory: [], highlight: null,
+
+  toasts: [],
+  muted: localStorage.getItem('sg-muted') === '1',
+  debugOpen: false,
+  justApproved: null,
+}))
+
+export const set = useStore.setState
+export const get = useStore.getState
+
+export function loadState(s: StateOut) {
+  set({
+    our_menu: s.our_menu ?? [],
+    competitors: s.competitors ?? [],
+    grid: s.grid ?? null,
+    threats: s.threats ?? [],
+    insights: s.insights ?? [],
+    signals: s.signals ?? [],
+    research: s.research ?? [],
+    listening: !!s.listening,
+    last_scan_at: s.last_scan_at ?? null,
+    pendingChanges: [],
+    mentions: [],
+    loaded: true,
+  })
+}
+
+let toastId = 1
+export function toast(text: string, kind: Toast['kind'] = 'info', ttl = 4000) {
+  const t: Toast = { id: toastId++, kind, text, ttl }
+  set((s) => ({ toasts: [...s.toasts.slice(-3), t] }))
+  setTimeout(() => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== t.id) })), ttl)
+}
+
+export const cellKey = (slug: string, product: string) => `${slug}|${product}`
+
+/** Accepts a slug or a display name ("Daily Grind") and returns the slug. */
+export function resolveSlug(nameOrSlug: unknown): string | null {
+  if (typeof nameOrSlug !== 'string' || !nameOrSlug) return null
+  const q = nameOrSlug.toLowerCase().replace(/[’']/g, '').replace(/é/g, 'e').trim()
+  const norm = (x: string) => x.toLowerCase().replace(/[’']/g, '').replace(/é/g, 'e')
+  const cs = get().competitors
+  const hit =
+    cs.find((c) => c.slug === q) ||
+    cs.find((c) => norm(c.name) === q) ||
+    cs.find((c) => norm(c.name).includes(q) || q.includes(norm(c.name).replace(/ cafe$/, '')))
+  return hit?.slug ?? q.replace(/\s+/g, '-')
+}
+
+export function resolveProduct(p: unknown): string | null {
+  if (typeof p !== 'string' || !p) return null
+  const products = get().grid?.products ?? []
+  const q = p.toLowerCase()
+  return products.find((x) => x.toLowerCase() === q) || products.find((x) => x.toLowerCase().includes(q)) || p
+}
