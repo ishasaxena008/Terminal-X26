@@ -1,6 +1,6 @@
 PY ?= python
 
-.PHONY: install dev backend web demo seed reset test
+.PHONY: install dev backend web demo seed reset test tunnel
 
 install:
 	$(PY) -m pip install -r backend/requirements.txt
@@ -28,3 +28,7 @@ reset:
 
 test:
 	cd backend && $(PY) -m pytest -q tests
+
+# public URL for the backend (Cloudflare quick tunnel; URL changes on restart)
+tunnel:
+	$(PY) scripts/tunnel.py

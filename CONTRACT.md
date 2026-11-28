@@ -74,7 +74,16 @@ The web dev server proxies `/api` and `/ws` to :8000, so other laptops open `htt
 `ask.json` · `research_card.json` · `briefing.json` · `insight.json` · `ui_action.json`.
 Regenerate them with `node scripts/gen_fixtures.mjs`. Others may **add** files here (e.g. Person 6's `seed_content.json`).
 
-## 10. Tunnel (named cloudflared tunnel; needs a domain on Cloudflare)
+## 10. Tunnel. **Today we use the quick tunnel.**
+On the demo machine, with the backend running, keep this open in its own terminal all day:
+```
+python scripts/tunnel.py          # or: make tunnel
+```
+It prints the public URL in a banner, saves it to `.tunnel-url`, and restarts cloudflared if it dies.
+**A restart means a NEW URL**, so give the new one to Person 4 (VoiceOS `API_URL` field). The backend already allows
+`*.trycloudflare.com` for CORS, so nothing else needs changing. Use a random `API_TOKEN` in `.env` once it's public.
+
+### Later: named tunnel (stable URL; needs a domain that's Active on Cloudflare)
 ```
 cloudflared tunnel login
 cloudflared tunnel create signalgrid
