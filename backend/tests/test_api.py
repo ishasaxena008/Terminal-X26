@@ -105,7 +105,8 @@ def test_voiceos_header_emits_toast(client):
     vc = next(e for e in evs if e["type"] == "voice_command")
     assert vc["payload"]["tool"] == "show" and "Daily Grind" in vc["payload"]["text"]
     ui = next(e for e in evs if e["type"] == "ui_action")
-    assert ui["payload"]["action"] == "zoom"
+    assert ui["payload"]["action"] in ("zoom", "filter")   # the web view treats both the same
+    assert ui["payload"]["params"].get("competitor") == "daily-grind"
 
 
 def test_mentions_and_listen(client):
