@@ -40,6 +40,8 @@ _INVESTMENT_RE = re.compile(
     re.IGNORECASE,
 )
 
+_DEICTIC_RE = re.compile(r"\b(this|that|these|those|here|it)\b", re.IGNORECASE)
+NO_HOVER_MSG = "Point at something on the dashboard first, then ask."
 _COMPARE_RE = re.compile(r"\b(compare|versus|vs\.?|difference\s+between|cheaper\s+between)\b", re.IGNORECASE)
 _WORRY_RE = re.compile(r"\b(worry|threat|risk|danger|concerned|scared|watch\s+out)\b", re.IGNORECASE)
 _WHY_DROP_RE = re.compile(r"\b(why|drop|dropped|cut|fell|lower|change|changed|happen|happened|fee|shrink)\b", re.IGNORECASE)
@@ -661,6 +663,8 @@ def ask(
         else:
             answer, sources = _template_ask_answer(question or "", hover_d, prev_hover_d, ctx)
 
+    if not hover_d and not sources and _DEICTIC_RE.search(question or ""):
+        answer = NO_HOVER_MSG          # "why did THIS drop?" with nothing hovered: tell them how to use it
     result = {
         "answer": limit_sentences(answer, 2),
         "sources": sources,
