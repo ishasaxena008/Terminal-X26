@@ -35,13 +35,14 @@ log = logging.getLogger("signalgrid.discover")
 UA = "SignalGrid/0.1 (local business price monitor)"
 NOMINATIM = "https://nominatim.openstreetmap.org/search"
 PHOTON = "https://photon.komoot.io/api/"   # fuzzier OpenStreetMap search: finds "Dineen Coffee Company"
-OVERPASS = [
+OVERPASS = [   # all asked at once; the first good answer wins (their speed varies from 1 s to timing out)
+    "https://overpass.private.coffee/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
-    "https://overpass-api.de/api/interpreter",
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "https://overpass-api.de/api/interpreter",
 ]
 MAX_COMPETITORS = 8
-RADII = (800, 1500, 3000)
+RADII = (800, 1500, 3000)   # search areas, smallest first (the first step is 500 m)
 
 # OpenStreetMap tags for each kind of business (what counts as "the same kind as us")
 CATEGORY_TAGS: dict[str, list[tuple[str, str]]] = {
@@ -67,7 +68,7 @@ KEYWORDS = {
     "cafe": r"\b(coffee|espresso|latte|cappuccino|café|cafe|roast(er|ery)?)\b",
     "bakery": r"\b(bakery|bread|pastr(y|ies)|sourdough|croissants?|cakes?)\b",
     "restaurant": r"\b(restaurant|dinner|lunch|entr[eé]es?|reservations?|brunch)\b",
-    "fast_food": r"\b(burgers?|fries|pizza|shawarma|takeout|delivery)\b",
+    "fast_food": r"\b(burgers?|fries|shawarma|drive-?thru|combo meals?)\b",
     "bar": r"\b(cocktails?|craft beer|happy hour|taproom|wine bar)\b",
     "bicycle": r"\b(bikes?|bicycles?|cycling|tune-?up)\b",
     "hairdresser": r"\b(haircuts?|salon|barber|stylists?|blowout)\b",
@@ -149,6 +150,7 @@ def _site_profile(url: str, html: str, text: str) -> dict:
             cat = LD_TYPES.get(str(t).lower())
             if cat and not prof.get("category"):
                 prof["category"] = cat
+                prof["category_from_ld"] = True
         if d.get("name") and not prof.get("name") and any(
                 str(t).lower() in LD_TYPES or str(t).lower() in ("localbusiness", "organization", "store") for t in types):
             prof["name"] = str(d["name"]).strip()
@@ -176,8 +178,8 @@ def _site_profile(url: str, html: str, text: str) -> dict:
     if not prof.get("category"):
         low = (text or "").lower()
         counts = {c: len(re.findall(rx, low)) for c, rx in KEYWORDS.items()}
-        best = max(counts, key=counts.get)
-        prof["category"] = best if counts[best] >= 2 else "cafe"
+        best = max(counts, key=lambda c: (counts[c], c == "cafe"))
+        prof["category"] = best if counts[best] >= 3 else "cafe"
     return prof
 
 
@@ -277,23 +279,74 @@ async def _address_from_pages(url: str, html: str) -> Optional[str]:
 
 
 async def _overpass(query: str) -> list[dict]:
-    last: Exception | None = None
-    async with httpx.AsyncClient(timeout=40, headers={"User-Agent": UA}) as c:
-        for url in OVERPASS:
-            try:
-                r = await c.post(url, data={"data": query})
-                if r.status_code == 200 and r.headers.get("content-type", "").startswith("application/json"):
-                    return r.json().get("elements", [])
-                last = RuntimeError(f"{url}: HTTP {r.status_code}")
-            except Exception as e:
-                last = e
-    raise RuntimeError(f"OpenStreetMap search is busy, try again in a minute ({last})")
+    """Race the public Overpass servers; return the first valid answer."""
+    errors: list[str] = []
+
+    async def ask(c: httpx.AsyncClient, url: str) -> list[dict]:
+        r = await c.post(url, data={"data": query})
+        if r.status_code != 200 or not r.headers.get("content-type", "").startswith("application/json"):
+            raise RuntimeError(f"{urlparse(url).hostname}: HTTP {r.status_code}")
+        return r.json().get("elements", [])
+
+    async with httpx.AsyncClient(timeout=25, headers={"User-Agent": UA}) as c:
+        tasks = [asyncio.create_task(ask(c, u)) for u in OVERPASS]
+        try:
+            for fut in asyncio.as_completed(tasks):
+                try:
+                    return await fut
+                except Exception as e:
+                    errors.append(str(e)[:80])
+        finally:
+            for t in tasks:
+                t.cancel()
+    raise RuntimeError("OpenStreetMap search is busy right now. Try again in a minute. (" + "; ".join(errors[:2]) + ")")
+
+
+# Nominatim search words per category (it maps them to OpenStreetMap tags)
+CATEGORY_WORDS = {
+    "cafe": ["cafe"], "bakery": ["bakery"], "restaurant": ["restaurant"], "fast_food": ["fast food"],
+    "bar": ["bar", "pub"], "ice_cream": ["ice cream"], "bicycle": ["bicycle shop"], "hairdresser": ["hairdresser"],
+}
+
+
+async def _nominatim_nearby(lat: float, lng: float, category: str, radius: int) -> list[dict]:
+    """Fast (~0.6 s) and dependable: businesses of a type inside a box around us. Max 40 per word."""
+    dlat = radius / 111_000
+    dlng = radius / (111_000 * max(0.2, math.cos(math.radians(lat))))
+    want = {v for _, v in CATEGORY_TAGS.get(category, CATEGORY_TAGS["cafe"])}
+    out: list[dict] = []
+    async with httpx.AsyncClient(timeout=12, headers={"User-Agent": UA}) as c:
+        for i, word in enumerate(CATEGORY_WORDS.get(category, ["cafe"])):
+            if i:
+                await asyncio.sleep(1.0)              # Nominatim's usage policy: 1 request a second
+            r = await c.get(NOMINATIM, params={
+                "q": word, "format": "jsonv2", "limit": 40, "extratags": 1, "addressdetails": 1, "bounded": 1,
+                "viewbox": f"{lng - dlng},{lat + dlat},{lng + dlng},{lat - dlat}"})
+            r.raise_for_status()
+            for h in r.json():
+                if not h.get("name") or h.get("type") not in want:
+                    continue
+                t, a = h.get("extratags") or {}, h.get("address") or {}
+                site = t.get("website") or t.get("contact:website") or t.get("url")
+                if site and not site.startswith("http"):
+                    site = "https://" + site.lstrip("/")
+                la, lo = float(h["lat"]), float(h["lon"])
+                out.append({"name": h["name"], "website": site, "phone": t.get("phone") or t.get("contact:phone"),
+                            "address": " ".join(x for x in [a.get("house_number"), a.get("road")] if x) or None,
+                            "brand": t.get("brand"), "lat": la, "lng": lo,
+                            "distance_m": haversine_m(lat, lng, la, lo)})
+    return sorted(out, key=lambda x: x["distance_m"])
 
 
 async def nearby(lat: float, lng: float, category: str, radius: int) -> list[dict]:
+    """Nominatim first; the Overpass servers (slower, often busy) only if it fails."""
+    try:
+        return await _nominatim_nearby(lat, lng, category, radius)
+    except Exception as e:
+        log.info("nominatim nearby failed (%s); trying Overpass", e)
     tags = CATEGORY_TAGS.get(category) or CATEGORY_TAGS["cafe"]
     parts = "".join(f'nwr["{k}"="{v}"](around:{radius},{lat},{lng});' for k, v in tags)
-    els = await _overpass(f"[out:json][timeout:25];({parts});out center tags 120;")
+    els = await _overpass(f"[out:json][timeout:20];({parts});out center tags 400;")
     out = []
     for e in els:
         t = e.get("tags") or {}
@@ -412,18 +465,24 @@ async def _run(website: Optional[str], name: Optional[str], address: Optional[st
     prof["lat"], prof["lng"] = loc["lat"], loc["lng"]
     if not prof.get("address") and loc.get("display"):
         prof["address"] = ", ".join(x.strip() for x in loc["display"].split(",")[:3])
-    if loc.get("osm_type") in {t for _, t in sum(CATEGORY_TAGS.values(), [])} and not website:
-        prof["category"] = next(c for c, ts in CATEGORY_TAGS.items() if any(t == loc["osm_type"] for _, t in ts))
+    osm_cat = next((c for c, ts in CATEGORY_TAGS.items() if any(v == loc.get("osm_type") for _, v in ts)), None)
+    if osm_cat and not prof.get("category_from_ld"):
+        prof["category"] = osm_cat          # the map's own label for our place beats guessing from page words
     label = CATEGORY_LABEL.get(prof["category"], prof["category"])
     _progress("geo", "done", f"You're at {prof.get('address') or (loc.get('display') or '').split(',')[0]} ({label})")
 
     # who's around?
     _progress("nearby", "running", f"Looking for other {label}s near you…")
+    # small area first (dense downtown fills it); widen only when it's quiet
     places: list[dict] = []
     radius = RADII[0]
-    for radius in RADII:
-        places = _pick(await nearby(prof["lat"], prof["lng"], prof["category"], radius), prof["name"])
-        if len(places) >= 4:
+    for i, radius in enumerate((500,) + RADII[1:]):
+        if i:
+            _progress("nearby", "running", f"Only {len(places)} close by, looking within {radius:,} m…")
+            await asyncio.sleep(1.0)                  # Nominatim: 1 request a second
+        found = await nearby(prof["lat"], prof["lng"], prof["category"], radius)
+        places = _pick([p for p in found if p["distance_m"] <= radius], prof["name"])
+        if len(places) >= 6:
             break
     if not places:
         raise RuntimeError(f"OpenStreetMap lists no other {label}s within {RADII[-1] // 1000} km of you.")
