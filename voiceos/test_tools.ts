@@ -72,7 +72,7 @@ await step("research", async () => {
 
 await step("respond -> approve", async () => {
   const r = await call("respond", { option: "run the weekend promo" });
-  check("respond: awaiting approval", r.status === "awaiting_approval" && cardOk(r), r.label);
+  check("respond: weekend promo for the latte", r.status === "awaiting_approval" && /weekend latte/i.test(r.label) && cardOk(r), r.label);
   const a = await call("approve");
   check("approve: approved", a.status === "approved", a.label);
 });
