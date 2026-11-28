@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "id": "com.signalgrid.analyst",
+  "version": "0.1.0",
+  "name": "SignalGrid",
+  "summary": "The analyst that listens: watch competitor prices, get alerts, act by voice.",
+  "publisher": {
+    "id": "pub_signalgrid",
+    "name": "SignalGrid team"
+  },
+  "icon": "icon.svg",
+  "runtime": {
+    "kind": "local-mcp",
+    "command": "bun",
+    "args": [
+      "server.ts"
+    ]
+  },
+  "auth": {
+    "kind": "apiKey",
+    "fields": [
+      {
+        "key": "API_TOKEN",
+        "label": "SignalGrid API token",
+        "secret": true,
+        "placeholder": "devtoken",
+        "required": true
+      }
+    ]
+  },
+  "preferences": [
+    {
+      "name": "API_URL",
+      "title": "SignalGrid backend URL",
+      "type": "text",
+      "required": true,
+      "default": "http://localhost:8000",
+      "placeholder": "http://localhost:8000 or your tunnel URL"
+    }
+  ],
+  "permissions": [
+    {
+      "kind": "network",
+      "domains": [
+        "localhost",
+        "127.0.0.1"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "ask",
+      "title": "Ask the analyst",
+      "description": "Use when the user asks a question about their competitors, prices, or about what they are pointing at or hovering over, e.g. \"why did this drop?\", \"should I worry about them?\", \"is this cheaper than mine?\", \"compare these\". Answers only from tracked data. Read-only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "The user's question, in their own words"
+          }
+        },
+        "required": [
+          "question"
+        ]
+      }
+    },
+    {
+      "name": "show",
+      "title": "Control the dashboard",
+      "description": "Use when the user wants to change what the SignalGrid dashboard shows: \"show me Daily Grind over the last month\", \"go back\", \"full screen the chart\", \"compare these\", \"zoom in\", \"filter to lattes\". Read-only (only changes the view).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "The view command, in the user's words"
+          }
+        },
+        "required": [
+          "command"
+        ]
+      }
+    },
+    {
+      "name": "research",
+      "title": "Research a business",
+      "description": "Use when the user asks to look into, research or check out a specific café, bakery or coffee shop by name, e.g. \"look into Pilot Coffee\", \"research Corner Bean\". Read-only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Business name"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "listen",
+      "title": "Listening mode",
+      "description": "Use when the user says start listening / stop listening, or turn listening on or off. Turns SignalGrid's visible listen mode on or off.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "description": "true to start listening, false to stop"
+          }
+        },
+        "required": [
+          "on"
+        ]
+      }
+    },
+    {
+      "name": "briefing",
+      "title": "Morning briefing",
+      "description": "Use when the user asks what changed, what happened overnight, for a briefing, a summary, or an update on their competitors, e.g. \"what changed overnight?\" or \"brief me\". Read-only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "respond",
+      "title": "Choose a response",
+      "description": "Use when the user picks one of the suggested responses to a competitor change, e.g. \"run the weekend promo\", \"match it\", \"hold\", \"match their price\". This only prepares a draft; nothing changes until the user approves.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "option": {
+            "type": "string",
+            "description": "The option in the user's words, e.g. 'weekend promo', 'match', 'hold'"
+          }
+        },
+        "required": [
+          "option"
+        ]
+      }
+    },
+    {
+      "name": "approve",
+      "title": "Approve the pending change",
+      "description": "Use when the user approves the pending change: \"approve\", \"yes, do it\", \"go ahead\", \"confirm\". Applies the prepared draft to their menu.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Apply this change to your menu?",
+          "footer": {
+            "type": "actions",
+            "items": [
+              {
+                "label": "Cancel",
+                "role": "cancel"
+              },
+              {
+                "label": "Approve",
+                "role": "confirm",
+                "color": "accent"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "deny",
+      "title": "Deny the pending change",
+      "description": "Use when the user declines or cancels the pending change: \"deny\", \"cancel\", \"no\", \"don't do it\". Nothing is changed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  ]
+}
