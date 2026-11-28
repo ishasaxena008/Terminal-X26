@@ -69,11 +69,29 @@ async def _robots_allows(url: str) -> bool:
         return True
 
 
+def _pdf_to_html(data: bytes) -> str:
+    """PDF menu -> one <p> per line, so the usual text pipeline reads it."""
+    import io
+    import html as _html
+    from pypdf import PdfReader
+    text = "\n".join((pg.extract_text() or "") for pg in PdfReader(io.BytesIO(data)).pages[:10])
+    return "".join(f"<p>{_html.escape(l)}</p>" for l in text.splitlines() if l.strip())
+
+
+class _Page(str):
+    """html string that also remembers the final URL after redirects."""
+    final_url: str = ""
+
+
 async def _httpx_fetch(url: str) -> str:
+    """html (PDFs turned into simple html); `.final_url` is where redirects ended."""
     async with httpx.AsyncClient(timeout=8.0, follow_redirects=True, headers={"User-Agent": UA}) as c:
         r = await c.get(url)
         r.raise_for_status()
-        return r.text
+        pdf = "pdf" in r.headers.get("content-type", "") or r.content[:5] == b"%PDF-"
+        page = _Page(_pdf_to_html(r.content) if pdf else r.text)
+        page.final_url = str(r.url)
+        return page
 
 
 async def _playwright_fetch(url: str) -> str:
@@ -88,14 +106,19 @@ async def _playwright_fetch(url: str) -> str:
             await b.close()
 
 
+def is_pdf(url: str) -> bool:
+    return urlparse(url).path.lower().endswith(".pdf")
+
+
 async def fetch_page(url: str) -> dict:
+    """{text, html, source, ms, url}; `url` is where the page ended up after redirects."""
     t0 = time.perf_counter()
-    source, html, err = "httpx", None, None
+    source, html, err, final = "httpx", None, None, url
     if not is_local(url):
         if not await _robots_allows(url):
             raise RuntimeError(f"robots.txt disallows fetching {url}")
         key = _nimble_key()
-        if key:                       # real sites: Nimble first, then fall through to httpx
+        if key and not is_pdf(url):   # real sites: Nimble first, then fall through to httpx
             try:
                 html, source = await _nimble_fetch(url, key), "nimble"
             except Exception as e:
@@ -103,11 +126,18 @@ async def fetch_page(url: str) -> dict:
     if html is None:
         try:
             html, source = await _httpx_fetch(url), "httpx"
+            final = getattr(html, "final_url", "") or url
         except Exception as e:  # fall through to playwright
             err = e
             try:
                 html, source = await _playwright_fetch(url), "playwright"
             except Exception:
                 raise RuntimeError(f"fetch failed for {url}: {err}") from err
-    return {"text": html_to_text(html), "html": html, "source": source,
+    if source == "nimble":        # Nimble doesn't report redirects; a cheap HEAD does
+        try:
+            async with httpx.AsyncClient(timeout=4.0, follow_redirects=True, headers={"User-Agent": UA}) as c:
+                final = str((await c.head(url)).url)
+        except Exception:
+            pass
+    return {"text": html_to_text(html), "html": html, "source": source, "url": final,
             "ms": int((time.perf_counter() - t0) * 1000)}

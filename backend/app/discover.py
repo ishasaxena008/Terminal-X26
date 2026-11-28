@@ -183,43 +183,83 @@ def _site_profile(url: str, html: str, text: str) -> dict:
     return prof
 
 
+# online-ordering / menu hosts that cafés link to for their real, priced menu
+MENU_HOSTS = ("square.site", "squareup.com", "toasttab.com", "clover.com", "popmenu.com", "menufy.com",
+              "chownow.com", "order.online", "spoton.com", "singleplatform.com", "bentobox", "olo.com",
+              "orderthechef", "allmenus.com", "menupages.com")
+# links that lead to retail, accounts or noise rather than the café menu
+NOT_MENU = re.compile(r"/(cart|account|login|checkout|products?|collections|blog|news|careers|jobs|wholesale|"
+                      r"subscriptions?|gift-?cards?|merch|press|privacy|terms|policies)\b|^(mailto|tel):", re.I)
+
+
+def _site(host: str) -> str:
+    """'www.princecoffee.com' -> 'princecoffee.com' (good enough for small-business sites)."""
+    parts = (host or "").lower().removeprefix("www.").split(".")
+    return ".".join(parts[-3:] if len(parts) > 2 and len(parts[-2]) <= 3 else parts[-2:])
+
+
 def _menu_links(base: str, html: str) -> list[str]:
-    """Same-site links that look like a menu / price list, best first."""
+    """Links that look like the café's priced menu, best first: on-site menu pages and PDFs,
+    then online-ordering pages (Square, Toast, ...). Shop/cart/product pages are skipped."""
     soup = BeautifulSoup(html or "", "html.parser")
-    host = urlparse(base).hostname
-    scored: list[tuple[int, str]] = []
+    site = _site(urlparse(base).hostname or "")
+    scored: dict[str, int] = {}
     for a in soup.find_all("a", href=True):
-        href = urljoin(base, a["href"].strip())
+        href = urljoin(base, a["href"].strip()).split("#")[0]
         u = urlparse(href)
-        if u.scheme not in ("http", "https") or u.hostname != host or href.rstrip("/") == base.rstrip("/"):
+        host = (u.hostname or "").lower()
+        if u.scheme not in ("http", "https") or href.rstrip("/") == base.split("#")[0].rstrip("/"):
+            continue
+        ordering = any(h in host for h in MENU_HOSTS)
+        if _site(host) != site and not ordering:
             continue
         label = f"{a.get_text(' ', strip=True)} {u.path}".lower()
-        score = 3 if "menu" in label else 2 if re.search(r"price|drinks|food|order|shop|services", label) else 0
-        if score:
-            scored.append((score, href.split("#")[0]))
-    seen, out = set(), []
-    for _, h in sorted(scored, key=lambda x: -x[0]):
-        if h not in seen:
-            seen.add(h)
-            out.append(h)
-    return out[:3]
+        menuish = "menu" in label
+        if NOT_MENU.search(u.path) and not menuish:
+            continue
+        score = 0
+        if menuish:
+            score += 10
+        if re.search(r"\b(drinks?|beverages?|food|coffee bar|cafe|café|eat|price|prices|pricing)\b", label):
+            score += 5
+        if u.path.lower().endswith(".pdf"):
+            score += 4 if menuish else 1
+        if ordering or re.search(r"\border\b|order-online|ordering", label):
+            score += 3
+        if re.search(r"\b(shop|store|beans|retail)\b", label) and not menuish:
+            score -= 6
+        if score > 0:
+            scored[href] = max(score, scored.get(href, 0))
+    return [h for h, _ in sorted(scored.items(), key=lambda x: -x[1])][:5]
 
 
-async def _read_prices(url: str) -> tuple[list[dict], str, Optional[dict]]:
-    """(items, url_that_had_them, homepage_page). Tries the page, then its menu links."""
-    page = await fetch_page(url)
-    data = await asyncio.to_thread(extract_items, page["text"], page["html"])
-    if data["items"]:
-        return data["items"], url, page
-    for link in _menu_links(url, page["html"]):
+async def find_menu(page: dict, url: str) -> Optional[tuple[dict, dict, str]]:
+    """Follow an already-fetched homepage's menu links. (extracted data, menu page, menu url) or None.
+    Homepages mostly show shop products and teasers; the menu page has the real drink prices."""
+    best = None
+    for link in _menu_links(page.get("url") or url, page["html"]):
         try:
             sub = await fetch_page(link)
             d2 = await asyncio.to_thread(extract_items, sub["text"], sub["html"])
-            if d2["items"]:
-                return d2["items"], link, page
         except Exception as e:
             log.info("menu link %s failed: %s", link, e)
-    return [], url, page
+            continue
+        if d2["items"] and (best is None or len(d2["items"]) > len(best[0]["items"])):
+            best = (d2, sub, sub.get("url") or link)
+        if best and len(best[0]["items"]) >= 4:          # a real menu; no need to try the rest
+            break
+    return best
+
+
+async def _read_prices(url: str) -> tuple[list[dict], str, Optional[dict]]:
+    """(items, url_that_had_them, homepage_page). Prefers the site's menu page over the homepage."""
+    page = await fetch_page(url)
+    if "data-price" not in page["html"]:     # demo sites mark up their menu right on the page
+        found = await find_menu(page, url)
+        if found:
+            return found[0]["items"], found[2], page
+    data = await asyncio.to_thread(extract_items, page["text"], page["html"])
+    return data["items"], url, page
 
 
 # ---------------- OpenStreetMap ----------------
@@ -566,7 +606,7 @@ async def _run(website: Optional[str], name: Optional[str], address: Optional[st
                 if not c:
                     return
                 try:
-                    items, url, _ = await asyncio.wait_for(_read_prices(c.url), timeout=35)
+                    items, url, _ = await asyncio.wait_for(_read_prices(c.url), timeout=60)
                 except Exception as e:
                     log.info("prices for %s failed: %s", c.name, e)
                     items, url = [], c.url

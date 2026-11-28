@@ -23,7 +23,7 @@ from .snapshots import content_hash
 log = logging.getLogger("signalgrid.engine")
 _locks: dict[str, asyncio.Lock] = {}
 _watcher_task: asyncio.Task | None = None
-CHECK_TIMEOUT = 20
+CHECK_TIMEOUT = 60      # a real site: fetch + maybe its menu page + a Gemini read
 
 
 def _aware(dt):
@@ -51,15 +51,27 @@ async def _check(session, competitor: Competitor) -> list[Change]:
         session.commit()
 
         page = await fetch_page(competitor.url)
-        data = await asyncio.to_thread(extract_items, page["text"], page["html"])   # may call Gemini
         h = content_hash(page["text"])
-
         prev = session.exec(select(Snapshot).where(Snapshot.competitor_id == competitor.id)
                             .order_by(Snapshot.id.desc())).first()
-        if prev is not None and prev.content_hash == h:
+        data, switched = None, False
+        if prev is None or prev.content_hash != h or not prev.items:   # unchanged menu: skip the (Gemini) read
+            data = await asyncio.to_thread(extract_items, page["text"], page["html"])
+            if not data["items"] and not is_local(competitor.url):
+                # stored page has no prices (usually a homepage): look for the café's menu page instead
+                from ..discover import find_menu
+                found = await find_menu(page, competitor.url)
+                if found:
+                    data, page, competitor.url = found
+                    switched = True
+                    h = content_hash(page["text"])
+                    session.add(competitor)
+        if data is None:
             log.debug("%s: page unchanged, snapshot skipped", slug)
+        elif prev is not None and prev.content_hash == h:
+            log.debug("%s: menu page unchanged, snapshot skipped", slug)
         elif not data["items"]:
-            raise RuntimeError("no menu items found on the page")
+            log.info("%s: no menu prices found on %s", slug, competitor.url)
         else:
             snap = Snapshot(competitor_id=competitor.id, source=page["source"], content_hash=h,
                             text=page["text"], items=data["items"], fees=data["fees"], policies=data["policies"])
@@ -67,14 +79,14 @@ async def _check(session, competitor: Competitor) -> list[Change]:
             for it in data["items"]:           # feeds /api/history
                 session.add(Item(competitor_id=competitor.id, product=it["product"], price=it["price"],
                                  size_oz=it.get("size_oz"), source="web"))
-            if prev is not None:
+            if prev is not None and prev.items and not switched:   # a first real menu is a baseline, not "changes"
                 our_menu = session.exec(select(OurMenuItem)).all()
                 changes = detect_changes(prev, snap, our_menu, competitor_name=competitor.name)
                 for ch in changes:
                     session.add(ch)
             session.commit()
 
-        competitor.status = "ok"
+        competitor.status = "no_prices" if data is not None and not data["items"] else "ok"
         competitor.last_checked_at = utcnow()
         session.add(competitor)
         session.commit()

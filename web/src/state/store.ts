@@ -29,14 +29,19 @@ export type Mode = 'connecting' | 'live' | 'mock'
 /** One typed question and its result, newest first. Kept in localStorage. */
 export interface QueryEntry { id: number; text: string; status: 'pending' | 'done' | 'failed'; result?: QueryOut; at: string }
 const QUERY_KEY = 'sg-queries'
-function loadQueries(): QueryEntry[] {
+/** Answers belong to one business: switching business (or old demo data) must not show stale answers. */
+let queryOwner = ''
+const ownerOf = (b: Business | null | undefined) => (b ? (b.website || b.name || '').toLowerCase() : '')
+function loadQueries(owner: string): QueryEntry[] {
   try {
-    const q = JSON.parse(localStorage.getItem(QUERY_KEY) || '[]') as QueryEntry[]
-    return Array.isArray(q) ? q.filter((x) => x.status === 'done').slice(0, 30) : []
+    const raw = JSON.parse(localStorage.getItem(QUERY_KEY) || 'null') as { owner?: string; items?: QueryEntry[] } | null
+    if (!raw || Array.isArray(raw) || raw.owner !== owner || !Array.isArray(raw.items)) return []
+    return raw.items.filter((x) => x.status === 'done').slice(0, 30)
   } catch { return [] }
 }
 export function saveQueries(q: QueryEntry[]) {
-  try { localStorage.setItem(QUERY_KEY, JSON.stringify(q.filter((x) => x.status === 'done').slice(0, 30))) } catch { /* quota */ }
+  const items = q.filter((x) => x.status === 'done').slice(0, 30)
+  try { localStorage.setItem(QUERY_KEY, JSON.stringify({ owner: queryOwner, items })) } catch { /* quota */ }
 }
 
 interface Store {
@@ -109,7 +114,7 @@ export const useStore = create<Store>(() => ({
   muted: localStorage.getItem('sg-muted') === '1',
   debugOpen: false,
   justApproved: null,
-  queries: loadQueries(),
+  queries: [],
   business: null,
   setup: { running: false, steps: [], error: null },
   contacts: [],
@@ -133,6 +138,11 @@ export function goHome() {
 export const get = useStore.getState
 
 export function loadState(s: StateOut) {
+  const owner = ownerOf(s.business)
+  if (owner !== queryOwner || !get().loaded) {
+    queryOwner = owner
+    set({ queries: loadQueries(owner), answer: null })
+  }
   set({
     our_menu: s.our_menu ?? [],
     competitors: s.competitors ?? [],

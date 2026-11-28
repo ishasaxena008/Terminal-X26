@@ -1,6 +1,7 @@
-import { ArrowUp, LoaderCircle } from 'lucide-react'
+import { ArrowUp, LoaderCircle, Mic, Square } from 'lucide-react'
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { api } from '@/lib/api'
+import { canDictate, stopDictation, toggleDictation, useDictation } from '@/lib/dictation'
 import { cx } from '@/lib/ui'
 import { get, saveQueries, set, toast, useStore } from '@/state/store'
 import { applyUiAction } from '@/state/view'
@@ -51,6 +52,23 @@ export function Composer() {
   const hasPrices = useStore((s) => s.our_menu.length > 0)
   const hasCompetitors = useStore((s) => s.competitors.length > 0)
   const ref = useRef<HTMLTextAreaElement>(null)
+  const dictating = useDictation((s) => s.on)
+  const heard = useDictation((s) => s.heard)
+  const session = useDictation((s) => s.session)
+  const base = useRef('')
+
+  // speech goes into the box: whatever was typed before, then the words heard so far
+  useEffect(() => { base.current = text.trim() }, [session]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!session) return
+    setText(base.current && heard ? `${base.current} ${heard}` : base.current || heard)
+  }, [heard, session])
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (dictating) { el.scrollTop = el.scrollHeight; return }
+    if (session) { el.focus(); el.setSelectionRange(el.value.length, el.value.length) }
+  }, [dictating, heard, session])
 
   // "/" focuses the box from anywhere
   useEffect(() => {
@@ -73,6 +91,7 @@ export function Composer() {
   const send = (e?: FormEvent) => {
     e?.preventDefault()
     if (!text.trim() || pending) return
+    if (dictating) stopDictation()
     const q = text
     setText('')
     void submitQuery(q)
@@ -105,9 +124,26 @@ export function Composer() {
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder={placeholder}
+          placeholder={dictating ? 'Listening… speak now' : placeholder}
           className="max-h-[132px] min-h-9 flex-1 resize-none bg-transparent py-1.5 text-[0.95rem] leading-6 text-ink outline-none placeholder:text-ink-3"
         />
+        {canDictate && (
+          <button
+            type="button"
+            onClick={toggleDictation}
+            aria-pressed={dictating}
+            aria-label={dictating ? 'Stop dictating' : 'Speak instead of typing'}
+            title={dictating ? 'Stop dictating' : 'Speak instead of typing'}
+            className={cx(
+              'flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors duration-150',
+              dictating ? 'bg-danger-soft text-danger' : 'text-ink-2 hover:bg-ink/5 hover:text-ink',
+            )}
+          >
+            {dictating
+              ? <Square size={13} strokeWidth={2.5} fill="currentColor" aria-hidden className="animate-pulse-dot" />
+              : <Mic size={17} strokeWidth={1.75} aria-hidden />}
+          </button>
+        )}
         <button
           type="submit"
           disabled={!text.trim() || pending}
