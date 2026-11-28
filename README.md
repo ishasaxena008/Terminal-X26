@@ -21,8 +21,8 @@ Copy `.env.example` to `.env`. Person 1's shared LLM wrapper uses Google Gemini 
 
 ```env
 GEMINI_API_KEY=
-GEMINI_MODEL=gemini-2.5-flash
-LLM_TIMEOUT_SECONDS=6
+GEMINI_MODEL=gemini-3.5-flash-lite
+LLM_TIMEOUT_SECONDS=10
 ```
 
 Install with `make install`, then run `make dev`. The browser sends final Web Speech API transcript chunks to `POST /api/mentions` only while the visible Listening pill is on. The backend stores extracted names and research cards, never transcript text.
