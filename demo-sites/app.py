@@ -140,6 +140,13 @@ def fee(b: FeeIn):
     return {"ok": True, "message": f"Fee {'added' if b.add else 'removed'}"}
 
 
+@app.post("/api/reset")
+def api_reset():
+    """Called by the backend's /api/reset so `make reset` resets everything."""
+    store.reset()
+    return {"ok": True}
+
+
 @app.get("/{slug}", response_class=HTMLResponse)
 def site_page(slug: str):
     if slug not in store.SLUGS:

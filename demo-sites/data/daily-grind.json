@@ -10,43 +10,43 @@
     },
     {
       "product": "Cappuccino",
-      "price": 4.25,
+      "price": 4.35,
       "size_oz": 8
     },
     {
       "product": "Drip Coffee",
-      "price": 2.75,
+      "price": 2.65,
       "size_oz": 12
     },
     {
       "product": "Cold Brew",
-      "price": 4.95,
+      "price": 4.85,
       "size_oz": 16
     },
     {
       "product": "Matcha Latte",
-      "price": 5.25,
+      "price": 5.45,
       "size_oz": 12
     },
     {
       "product": "Croissant",
-      "price": 3.5,
+      "price": 3.25,
       "size_oz": null
     },
     {
       "product": "Blueberry Muffin",
-      "price": 3.25,
+      "price": 3.15,
       "size_oz": 4
     },
     {
       "product": "Breakfast Sandwich",
-      "price": 7.5,
+      "price": 7.95,
       "size_oz": null
     }
   ],
   "fees": [],
   "policies": [
-    "Student discount: 10% off with a valid ID.",
-    "Mobile orders ready in 5 minutes."
+    "10% off with a TMU student ID",
+    "Free Wi-Fi"
   ]
 }

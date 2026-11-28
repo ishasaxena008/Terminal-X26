@@ -1,6 +1,6 @@
 """Demo-site data store. Person 2 owns this.
 
-Current state lives in data/<slug>.json; pristine copy in data/defaults.json.
+Current state lives in data/<slug>.json; pristine copy comes from shared/fixtures/demo_menus.json.
 Used by app.py (the web server) and scripts/change_price.py (command line).
 """
 from __future__ import annotations
@@ -12,8 +12,22 @@ SLUGS = ["bean-there", "daily-grind"]
 OAT_FEE = "Oat milk surcharge: $0.50"
 
 
+FIXTURE = Path(__file__).resolve().parent.parent / "shared" / "fixtures" / "demo_menus.json"
+EXTRA = {
+    "bean-there": {"tagline": "Slow mornings, honest coffee.", "address": "Gerrard St E, Toronto (demo)"},
+    "daily-grind": {"tagline": "Fuel for the downtown hustle.", "address": "Church St, Toronto (demo)"},
+}
+
+
 def _defaults() -> dict:
-    return json.loads((DATA / "defaults.json").read_text())
+    """Base data comes from shared/fixtures/demo_menus.json so the backend seed and these sites agree."""
+    comps = {c["slug"]: c for c in json.loads(FIXTURE.read_text())["competitors"]}
+    out = {}
+    for slug in SLUGS:
+        c = comps[slug]
+        out[slug] = {"name": c["name"], **EXTRA[slug], "items": [dict(i) for i in c["items"]],
+                     "fees": list(c.get("fees", [])), "policies": list(c.get("policies", []))}
+    return out
 
 
 def reset() -> None:

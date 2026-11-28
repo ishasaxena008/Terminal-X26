@@ -38,6 +38,11 @@ def _by_product(items) -> dict:
     return {i["product"]: i for i in (items or [])}
 
 
+def _num(x):
+    """Change.before/after are floats in the DB; non-numeric values (fee names) live in the summary."""
+    return float(x) if isinstance(x, (int, float)) else None
+
+
 def _money(x: float) -> str:
     return f"${x:.2f}"
 
@@ -55,8 +60,7 @@ def detect_changes(prev, new, our_menu, competitor_name: str = "A competitor") -
 
     def add(kind, severity, summary, product=None, before=None, after=None, pct=None):
         out.append(Change(competitor_id=cid, kind=kind, product=product,
-                          before=None if before is None else str(before),
-                          after=None if after is None else str(after),
+                          before=_num(before), after=_num(after),
                           pct=None if pct is None else round(pct, 1),
                           severity=severity, summary=summary, detected_at=now))
 
