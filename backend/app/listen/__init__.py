@@ -50,6 +50,26 @@ def _regex_entities(text: str) -> list[str]:
     return result
 
 
+# Explicit requests ("look into Pilot Coffee", from the VoiceOS research tool or said aloud) name the business
+# directly, so use that name as-is instead of guessing (the guess can miss names like "Balzacs" or keep
+# the command word, e.g. "Research Pilot Coffee").
+_EXPLICIT = re.compile(
+    r"^\s*(?:please\s+)?(?:look\s+into|look\s+up|research|check\s+out|tell\s+me\s+about|find\s+out\s+about)"
+    r"\s+(?:the\s+)?(?P<name>.+?)[\s.!?]*$",
+    re.IGNORECASE,
+)
+
+
+def _explicit_name(text: str) -> str | None:
+    match = _EXPLICIT.match(text or "")
+    if not match:
+        return None
+    name = re.sub(r"\s+", " ", match.group("name")).strip(" .,!?\"'")
+    if not name or len(name.split()) > 6 or name.casefold() in {"it", "this", "that", "them", "these", "those", "him", "her"}:
+        return None
+    return name
+
+
 async def _extract_entities(text: str) -> list[str]:
     """Use Gemini for strict extraction, then fall back to the demo-safe regex."""
     result = await llm.agenerate_json(
@@ -110,7 +130,8 @@ async def _research_and_save(name: str, mention_id: int) -> None:
 
 async def handle_mention(session, text: str, source: str) -> list[str]:
     """Persist new entities, emit immediate events, and research in the background."""
-    extracted = await _extract_entities(text)
+    explicit = _explicit_name(text)
+    extracted = [explicit] if explicit else await _extract_entities(text)
     cutoff = utcnow() - timedelta(hours=1)
     tracked = {c.name.casefold() for c in session.exec(select(Competitor)).all()}
     recent = {m.entity.casefold() for m in session.exec(select(Mention).where(Mention.first_seen >= cutoff)).all()}

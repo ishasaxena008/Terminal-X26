@@ -38,7 +38,7 @@ server.registerTool("research", {
   description: "Use when the user asks to look into or research a specific café or bakery by name. Read-only.",
   inputSchema: { name: z.string() },
 }, async ({ name }) => {
-  await api("POST", "/mentions", "research", { text: `Research ${name}`, source: "dictation" });
+  await api("POST", "/mentions", "research", { text: `look into ${name}`, source: "dictation" });
   const want = name.toLowerCase().trim();
   let card: any = null;
   for (let i = 0; i < 10; i++) {                       // up to ~10 s; cached results return on the first poll
