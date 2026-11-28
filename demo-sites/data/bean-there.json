@@ -1,0 +1,53 @@
+{
+  "name": "Bean There Café",
+  "tagline": "Slow mornings, honest coffee.",
+  "address": "Gerrard St E, Toronto (demo)",
+  "items": [
+    {
+      "product": "Latte",
+      "price": 4.95,
+      "size_oz": 12
+    },
+    {
+      "product": "Cappuccino",
+      "price": 4.45,
+      "size_oz": 8
+    },
+    {
+      "product": "Drip Coffee",
+      "price": 2.95,
+      "size_oz": 12
+    },
+    {
+      "product": "Cold Brew",
+      "price": 5.25,
+      "size_oz": 16
+    },
+    {
+      "product": "Matcha Latte",
+      "price": 5.5,
+      "size_oz": 12
+    },
+    {
+      "product": "Croissant",
+      "price": 3.75,
+      "size_oz": null
+    },
+    {
+      "product": "Blueberry Muffin",
+      "price": 3.45,
+      "size_oz": 4
+    },
+    {
+      "product": "Breakfast Sandwich",
+      "price": 7.75,
+      "size_oz": null
+    }
+  ],
+  "fees": [
+    "Oat milk +$0.75"
+  ],
+  "policies": [
+    "Loyalty card: 10th drink free"
+  ]
+}
