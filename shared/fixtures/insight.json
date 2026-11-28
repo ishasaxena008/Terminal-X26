@@ -1,0 +1,56 @@
+{
+  "id": 1,
+  "change": {
+    "id": 2,
+    "competitor_slug": "daily-grind",
+    "competitor_name": "Daily Grind",
+    "detected_at": "2026-11-28T17:00:00.000Z",
+    "kind": "price_down",
+    "product": "Latte",
+    "before": 4.75,
+    "after": 3.95,
+    "pct": -16.84,
+    "severity": "high",
+    "summary": "Daily Grind cut its latte from $4.75 to $3.95 (−17%), now 17% below yours."
+  },
+  "text": "Daily Grind's latte is now $0.80 cheaper than yours, 250m away.",
+  "connection": "Daily Grind cut its latte 3 days after Corner Bean opened 200m away.",
+  "sources": [
+    {
+      "type": "change",
+      "id": 2,
+      "label": "Latte price cut"
+    },
+    {
+      "type": "signal",
+      "id": 1,
+      "label": "Corner Bean opening"
+    }
+  ],
+  "actions": [
+    {
+      "id": 1,
+      "insight_id": 1,
+      "kind": "match",
+      "label": "Match: latte $3.95",
+      "status": "suggested",
+      "draft": null
+    },
+    {
+      "id": 2,
+      "insight_id": 1,
+      "kind": "promo",
+      "label": "Weekend latte $3.75 Sat–Sun",
+      "status": "suggested",
+      "draft": null
+    },
+    {
+      "id": 3,
+      "insight_id": 1,
+      "kind": "hold",
+      "label": "Hold at $4.75: their new oat-milk fee narrows the gap",
+      "status": "suggested",
+      "draft": null
+    }
+  ]
+}

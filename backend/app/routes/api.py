@@ -1,0 +1,247 @@
+"""REST API (CONTRACT §C.6). Thin wrappers over engine / brain / listen. Owner: Person 1.
+
+Rule: modules emit their own events (brain emits insight/answer/ui_action..., listen emits mention_detected...).
+Routes only emit `voice_command` (for X-Source: voiceos) and `state_reset`.
+"""
+import asyncio
+import json
+import re
+from typing import Optional
+
+import httpx
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from sqlmodel import Session, select
+
+from .. import brain, engine, events, listen, schemas, seed, state
+from ..config import API_TOKEN, DEMO_SITE_URL
+from ..db import get_session, wipe_db
+from ..events import emit
+from ..models import Change, Competitor, Insight, ResearchCard, Signal, Threat, utcnow
+
+# --------------- dependencies ---------------
+TOOL_BY_PATH = {
+    "/api/ask": "ask", "/api/ui": "show", "/api/mentions": "research", "/api/listen": "listen",
+    "/api/briefing": "briefing", "/api/actions/select": "respond", "/api/approve": "approve",
+    "/api/deny": "deny", "/api/competitors": "watch",
+}
+
+
+async def voice_source(request: Request) -> None:
+    """Every request with `X-Source: voiceos` emits voice_command {tool, text, at} for the dashboard toast."""
+    if request.headers.get("x-source", "").lower() != "voiceos":
+        return
+    tool = request.headers.get("x-tool") or TOOL_BY_PATH.get(request.url.path) or request.url.path.removeprefix("/api/")
+    text = ""
+    if request.method in ("POST", "PUT", "PATCH"):
+        try:
+            data = json.loads((await request.body()) or b"{}")
+            if isinstance(data, dict):
+                if "on" in data:
+                    text = "on" if data["on"] else "off"
+                for k in ("question", "command", "option_text", "text", "name", "url"):
+                    if data.get(k):
+                        text = str(data[k])
+                        break
+        except Exception:
+            pass
+    emit("voice_command", {"tool": tool, "text": text, "at": schemas.iso(utcnow())})
+
+
+def require_token(authorization: Optional[str] = Header(None)) -> None:
+    if API_TOKEN and authorization != f"Bearer {API_TOKEN}":
+        raise HTTPException(401, "missing or bad Authorization: Bearer <API_TOKEN>")
+
+
+router = APIRouter(dependencies=[Depends(voice_source)])
+auth = [Depends(require_token)]
+
+
+def _slugify(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "competitor"
+
+
+# --------------- read ---------------
+@router.get("/health")
+def health():
+    return {"ok": True}
+
+
+@router.get("/state")
+def get_state(session: Session = Depends(get_session)):
+    return schemas.state_out(session)
+
+
+@router.get("/competitors")
+def list_competitors(session: Session = Depends(get_session)):
+    return [schemas.competitor_out(c) for c in session.exec(select(Competitor).order_by(Competitor.id)).all()]
+
+
+@router.get("/prices")
+def prices(product: Optional[str] = None, session: Session = Depends(get_session)):
+    return schemas.build_grid(session, product)
+
+
+@router.get("/history")
+def get_history(competitor: Optional[str] = None, product: Optional[str] = None, days: int = 30,
+                session: Session = Depends(get_session)):
+    return schemas.history(session, competitor, product, days)
+
+
+@router.get("/changes")
+def changes(limit: int = 100, session: Session = Depends(get_session)):
+    rows = session.exec(select(Change).order_by(Change.detected_at.desc()).limit(limit)).all()
+    return [schemas.change_out(session, c) for c in rows]
+
+
+@router.get("/signals")
+def signals(limit: int = 100, session: Session = Depends(get_session)):
+    rows = session.exec(select(Signal).order_by(Signal.at.desc()).limit(limit)).all()
+    return [schemas.signal_out(session, s) for s in rows]
+
+
+@router.get("/threats")
+def threats(session: Session = Depends(get_session)):
+    rows = sorted(session.exec(select(Threat)).all(), key=lambda t: -t.score)
+    return [schemas.threat_out(session, t) for t in rows]
+
+
+@router.get("/insights")
+def insights(limit: int = 50, session: Session = Depends(get_session)):
+    rows = session.exec(select(Insight).order_by(Insight.created_at.desc()).limit(limit)).all()
+    return [schemas.insight_out(session, i) for i in rows]
+
+
+@router.get("/research")
+def research(session: Session = Depends(get_session)):
+    rows = session.exec(select(ResearchCard).order_by(ResearchCard.created_at.desc())).all()
+    return [schemas.research_out(r) for r in rows]
+
+
+@router.get("/briefing")
+def get_briefing(session: Session = Depends(get_session)):
+    out = brain.briefing(session) or {}
+    sentences = out.get("sentences") or [s for s in re.split(r"(?<=[.!?])\s+", out.get("text", "")) if s]
+    return {"text": out.get("text") or " ".join(sentences), "sentences": sentences}
+
+
+# --------------- write ---------------
+@router.post("/competitors", dependencies=auth)
+def add_competitor(body: schemas.CompetitorIn, session: Session = Depends(get_session)):
+    slug = base = _slugify(body.name)
+    n = 2
+    while schemas.competitor_by_slug(session, slug):
+        slug, n = f"{base}-{n}", n + 1
+    c = Competitor(name=body.name, slug=slug, url=body.url, phone=body.phone,
+                   kind="web" if body.url else ("phone" if body.phone else "seeded"))
+    session.add(c)
+    session.commit()
+    session.refresh(c)
+    return schemas.competitor_out(c)
+
+
+@router.post("/scan/{slug}", dependencies=auth)
+async def scan(slug: str, session: Session = Depends(get_session)):
+    c = schemas.competitor_by_slug(session, slug)
+    if not c:
+        raise HTTPException(404, f"unknown competitor {slug}")
+    try:
+        found = await asyncio.wait_for(engine.check_competitor(session, c), timeout=20)
+    except asyncio.TimeoutError:
+        emit("error", {"where": f"scan:{slug}", "message": "scan timed out after 20s"})
+        raise HTTPException(504, "scan timed out")
+    return {"changes": [schemas.change_out(session, ch) for ch in (found or [])]}
+
+
+@router.post("/actions/select", dependencies=auth)
+def select_action(body: schemas.SelectIn, session: Session = Depends(get_session)):
+    a = brain.select_action(session, body.action_id, body.option_text)
+    if a is None:
+        raise HTTPException(404, "no matching action")
+    return schemas.action_out(a)
+
+
+@router.post("/approve", dependencies=auth)
+def approve(body: Optional[schemas.ActionIdIn] = None, session: Session = Depends(get_session)):
+    a = brain.approve(session, body.action_id if body else None)
+    if a is None:
+        raise HTTPException(404, "nothing awaiting approval")
+    return schemas.action_out(a)
+
+
+@router.post("/deny", dependencies=auth)
+def deny(body: Optional[schemas.ActionIdIn] = None, session: Session = Depends(get_session)):
+    a = brain.deny(session, body.action_id if body else None)
+    if a is None:
+        raise HTTPException(404, "nothing awaiting approval")
+    return schemas.action_out(a)
+
+
+@router.post("/context", dependencies=auth)
+def context(body: schemas.HoverContext):
+    state.push_hover(body.model_dump())
+    return {"ok": True}
+
+
+@router.post("/ask", dependencies=auth)
+def ask(body: schemas.AskIn, session: Session = Depends(get_session)):
+    out = brain.ask(session, body.question, state.hover, state.prev_hover) or {}
+    out.setdefault("answer", "I don't have data on that.")
+    out.setdefault("sources", [])
+    out.setdefault("anchor", (state.hover or {}).get("element_id"))
+    return out
+
+
+@router.post("/ui", dependencies=auth)
+def ui(body: schemas.UiIn):
+    out = brain.parse_ui_command(body.command) or {}
+    out.setdefault("action", "highlight")
+    out.setdefault("params", {})
+    out.setdefault("toast", body.command)
+    return out
+
+
+@router.post("/mentions", dependencies=auth)
+async def mentions(body: schemas.MentionIn, session: Session = Depends(get_session)):
+    entities = await listen.handle_mention(session, body.text, body.source)
+    return {"entities": entities or []}
+
+
+@router.post("/listen", dependencies=auth)
+def set_listen(body: schemas.ListenIn):
+    on = bool(listen.set_listening(body.on))
+    state.listening = on
+    return {"on": on}
+
+
+@router.post("/reset", dependencies=auth)
+def reset(session: Session = Depends(get_session)):
+    # best effort: put the demo sites back to their base menus too
+    try:
+        httpx.post(f"{DEMO_SITE_URL}/api/reset", timeout=2)
+    except Exception:
+        pass
+    wipe_db(session)
+    seed.seed(session)
+    state.reset()
+    emit("listening", {"on": False})
+    emit("state_reset", {})
+    return {"ok": True}
+
+
+# --------------- debug helpers (not in contract, safe to use) ---------------
+@router.get("/events/recent")
+def recent_events(limit: int = 50, type: Optional[str] = None):
+    rows = [e for e in events.recent if not type or e["type"] == type]
+    return rows[-limit:][::-1]
+
+
+@router.post("/debug/emit", dependencies=auth)
+def debug_emit(body: schemas.EmitIn):
+    """Push any event to every dashboard. Handy for UI work: {type:"answer", payload:{...}}."""
+    emit(body.type, body.payload)
+    return {"ok": True}
+
+
+@router.get("/debug/hover")
+def debug_hover():
+    return {"hover": state.hover, "prev_hover": state.prev_hover}

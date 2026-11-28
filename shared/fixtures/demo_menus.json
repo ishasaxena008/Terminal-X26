@@ -1,0 +1,84 @@
+{
+  "_note": "Source of truth for seed (Person 1) and demo-sites base data (Person 2). Prices CAD, sizes oz. Starbucks/Joe's numbers are approximate demo data.",
+  "us": {
+    "name": "Priya's Café",
+    "slug": "us",
+    "items": [
+      {"product": "Latte", "price": 4.75, "size_oz": 12},
+      {"product": "Cappuccino", "price": 4.25, "size_oz": 8},
+      {"product": "Drip Coffee", "price": 2.75, "size_oz": 12},
+      {"product": "Cold Brew", "price": 4.95, "size_oz": 16},
+      {"product": "Matcha Latte", "price": 5.25, "size_oz": 12},
+      {"product": "Croissant", "price": 3.50, "size_oz": null},
+      {"product": "Blueberry Muffin", "price": 3.25, "size_oz": 4},
+      {"product": "Breakfast Sandwich", "price": 7.50, "size_oz": null}
+    ]
+  },
+  "competitors": [
+    {
+      "name": "Daily Grind", "slug": "daily-grind", "kind": "web", "path": "/daily-grind", "distance_m": 250,
+      "items": [
+        {"product": "Latte", "price": 4.75, "size_oz": 12},
+        {"product": "Cappuccino", "price": 4.35, "size_oz": 8},
+        {"product": "Drip Coffee", "price": 2.65, "size_oz": 12},
+        {"product": "Cold Brew", "price": 4.85, "size_oz": 16},
+        {"product": "Matcha Latte", "price": 5.45, "size_oz": 12},
+        {"product": "Croissant", "price": 3.25, "size_oz": null},
+        {"product": "Blueberry Muffin", "price": 3.15, "size_oz": 4},
+        {"product": "Breakfast Sandwich", "price": 7.95, "size_oz": null}
+      ],
+      "fees": [],
+      "policies": ["10% off with a TMU student ID", "Free Wi-Fi"]
+    },
+    {
+      "name": "Bean There Café", "slug": "bean-there", "kind": "web", "path": "/bean-there", "distance_m": 600,
+      "items": [
+        {"product": "Latte", "price": 4.95, "size_oz": 12},
+        {"product": "Cappuccino", "price": 4.45, "size_oz": 8},
+        {"product": "Drip Coffee", "price": 2.95, "size_oz": 12},
+        {"product": "Cold Brew", "price": 5.25, "size_oz": 16},
+        {"product": "Matcha Latte", "price": 5.50, "size_oz": 12},
+        {"product": "Croissant", "price": 3.75, "size_oz": null},
+        {"product": "Blueberry Muffin", "price": 3.45, "size_oz": 4},
+        {"product": "Breakfast Sandwich", "price": 7.75, "size_oz": null}
+      ],
+      "fees": ["Oat milk +$0.75"],
+      "policies": ["Loyalty card: 10th drink free"],
+      "history_note": "Latte was 4.75 until 14 days ago, then 4.95"
+    },
+    {
+      "name": "Joe's Bakery", "slug": "joes-bakery", "kind": "phone", "phone": "+1-416-555-0142", "distance_m": 800,
+      "items": [
+        {"product": "Latte", "price": 4.50, "size_oz": 12},
+        {"product": "Drip Coffee", "price": 2.50, "size_oz": 12},
+        {"product": "Croissant", "price": 3.00, "size_oz": null},
+        {"product": "Blueberry Muffin", "price": 2.95, "size_oz": 4},
+        {"product": "Breakfast Sandwich", "price": 6.95, "size_oz": null}
+      ],
+      "fees": [], "policies": []
+    },
+    {
+      "name": "Starbucks", "slug": "starbucks", "kind": "seeded", "distance_m": 400,
+      "items": [
+        {"product": "Latte", "price": 5.45, "size_oz": 12},
+        {"product": "Cappuccino", "price": 5.15, "size_oz": 8},
+        {"product": "Drip Coffee", "price": 3.15, "size_oz": 12},
+        {"product": "Cold Brew", "price": 5.25, "size_oz": 16},
+        {"product": "Matcha Latte", "price": 5.95, "size_oz": 12},
+        {"product": "Croissant", "price": 3.95, "size_oz": null},
+        {"product": "Blueberry Muffin", "price": 3.75, "size_oz": 4},
+        {"product": "Breakfast Sandwich", "price": 7.95, "size_oz": null}
+      ],
+      "fees": [], "policies": []
+    }
+  ],
+  "scenarios": {
+    "main": {"slug": "daily-grind", "set_price": {"Latte": 3.95}, "add_fee": "Oat milk +$0.50"},
+    "shrinkflation": {"slug": "bean-there", "set_size": {"Blueberry Muffin": 3}}
+  },
+  "signals": [
+    {"competitor_slug": "daily-grind", "type": "opening", "headline": "New café 'Corner Bean' opened on Gould St, 200m from Daily Grind", "url": null, "source": "demo", "days_ago": 3, "demo": true},
+    {"competitor_slug": "daily-grind", "type": "hiring", "headline": "Daily Grind posting for 2 baristas", "url": null, "source": "demo", "days_ago": 10, "demo": true},
+    {"competitor_slug": "starbucks", "type": "news", "headline": "Starbucks rolls out its winter drink menu in Toronto", "url": null, "source": "demo", "days_ago": 5, "demo": true}
+  ]
+}

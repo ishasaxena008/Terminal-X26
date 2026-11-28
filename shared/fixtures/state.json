@@ -1,0 +1,688 @@
+{
+  "our_menu": [
+    {
+      "id": 1,
+      "product": "Latte",
+      "price": 4.75,
+      "size_oz": 12
+    },
+    {
+      "id": 2,
+      "product": "Cappuccino",
+      "price": 4.25,
+      "size_oz": 8
+    },
+    {
+      "id": 3,
+      "product": "Drip Coffee",
+      "price": 2.75,
+      "size_oz": 12
+    },
+    {
+      "id": 4,
+      "product": "Cold Brew",
+      "price": 4.95,
+      "size_oz": 16
+    },
+    {
+      "id": 5,
+      "product": "Matcha Latte",
+      "price": 5.25,
+      "size_oz": 12
+    },
+    {
+      "id": 6,
+      "product": "Croissant",
+      "price": 3.5,
+      "size_oz": null
+    },
+    {
+      "id": 7,
+      "product": "Blueberry Muffin",
+      "price": 3.25,
+      "size_oz": 4
+    },
+    {
+      "id": 8,
+      "product": "Breakfast Sandwich",
+      "price": 7.5,
+      "size_oz": null
+    }
+  ],
+  "competitors": [
+    {
+      "id": 1,
+      "name": "Daily Grind",
+      "slug": "daily-grind",
+      "kind": "web",
+      "url": "http://localhost:8200/daily-grind",
+      "phone": null,
+      "distance_m": 250,
+      "last_checked_at": "2026-11-28T16:59:52.000Z",
+      "status": "ok"
+    },
+    {
+      "id": 2,
+      "name": "Bean There Café",
+      "slug": "bean-there",
+      "kind": "web",
+      "url": "http://localhost:8200/bean-there",
+      "phone": null,
+      "distance_m": 600,
+      "last_checked_at": "2026-11-28T16:59:52.000Z",
+      "status": "ok"
+    },
+    {
+      "id": 3,
+      "name": "Joe's Bakery",
+      "slug": "joes-bakery",
+      "kind": "phone",
+      "url": null,
+      "phone": "+1-416-555-0142",
+      "distance_m": 800,
+      "last_checked_at": null,
+      "status": "ok"
+    },
+    {
+      "id": 4,
+      "name": "Starbucks",
+      "slug": "starbucks",
+      "kind": "seeded",
+      "url": null,
+      "phone": null,
+      "distance_m": 400,
+      "last_checked_at": null,
+      "status": "ok"
+    }
+  ],
+  "grid": {
+    "products": [
+      "Latte",
+      "Cappuccino",
+      "Drip Coffee",
+      "Cold Brew",
+      "Matcha Latte",
+      "Croissant",
+      "Blueberry Muffin",
+      "Breakfast Sandwich"
+    ],
+    "columns": [
+      {
+        "slug": "us",
+        "name": "Priya's Café",
+        "is_us": true
+      },
+      {
+        "slug": "daily-grind",
+        "name": "Daily Grind",
+        "is_us": false
+      },
+      {
+        "slug": "bean-there",
+        "name": "Bean There Café",
+        "is_us": false
+      },
+      {
+        "slug": "joes-bakery",
+        "name": "Joe's Bakery",
+        "is_us": false
+      },
+      {
+        "slug": "starbucks",
+        "name": "Starbucks",
+        "is_us": false
+      }
+    ],
+    "cells": [
+      {
+        "product": "Latte",
+        "slug": "us",
+        "price": 4.75,
+        "size_oz": 12,
+        "source": "us",
+        "price_per_oz": 0.4,
+        "delta_pct": 0,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Latte",
+        "slug": "daily-grind",
+        "price": 4.75,
+        "size_oz": 12,
+        "source": "web",
+        "price_per_oz": 0.4,
+        "delta_pct": 0,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Latte",
+        "slug": "bean-there",
+        "price": 4.95,
+        "size_oz": 12,
+        "source": "web",
+        "price_per_oz": 0.41,
+        "delta_pct": 4.21,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Latte",
+        "slug": "joes-bakery",
+        "price": 4.5,
+        "size_oz": 12,
+        "source": "phone",
+        "price_per_oz": 0.38,
+        "delta_pct": -5.26,
+        "cheapest": true,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Latte",
+        "slug": "starbucks",
+        "price": 5.45,
+        "size_oz": 12,
+        "source": "seed",
+        "price_per_oz": 0.45,
+        "delta_pct": 14.74,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Cappuccino",
+        "slug": "us",
+        "price": 4.25,
+        "size_oz": 8,
+        "source": "us",
+        "price_per_oz": 0.53,
+        "delta_pct": 0,
+        "cheapest": true,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Cappuccino",
+        "slug": "daily-grind",
+        "price": 4.35,
+        "size_oz": 8,
+        "source": "web",
+        "price_per_oz": 0.54,
+        "delta_pct": 2.35,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Cappuccino",
+        "slug": "bean-there",
+        "price": 4.45,
+        "size_oz": 8,
+        "source": "web",
+        "price_per_oz": 0.56,
+        "delta_pct": 4.71,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Cappuccino",
+        "slug": "starbucks",
+        "price": 5.15,
+        "size_oz": 8,
+        "source": "seed",
+        "price_per_oz": 0.64,
+        "delta_pct": 21.18,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Drip Coffee",
+        "slug": "us",
+        "price": 2.75,
+        "size_oz": 12,
+        "source": "us",
+        "price_per_oz": 0.23,
+        "delta_pct": 0,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Drip Coffee",
+        "slug": "daily-grind",
+        "price": 2.65,
+        "size_oz": 12,
+        "source": "web",
+        "price_per_oz": 0.22,
+        "delta_pct": -3.64,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Drip Coffee",
+        "slug": "bean-there",
+        "price": 2.95,
+        "size_oz": 12,
+        "source": "web",
+        "price_per_oz": 0.25,
+        "delta_pct": 7.27,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Drip Coffee",
+        "slug": "joes-bakery",
+        "price": 2.5,
+        "size_oz": 12,
+        "source": "phone",
+        "price_per_oz": 0.21,
+        "delta_pct": -9.09,
+        "cheapest": true,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Drip Coffee",
+        "slug": "starbucks",
+        "price": 3.15,
+        "size_oz": 12,
+        "source": "seed",
+        "price_per_oz": 0.26,
+        "delta_pct": 14.55,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Cold Brew",
+        "slug": "us",
+        "price": 4.95,
+        "size_oz": 16,
+        "source": "us",
+        "price_per_oz": 0.31,
+        "delta_pct": 0,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Cold Brew",
+        "slug": "daily-grind",
+        "price": 4.85,
+        "size_oz": 16,
+        "source": "web",
+        "price_per_oz": 0.3,
+        "delta_pct": -2.02,
+        "cheapest": true,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Cold Brew",
+        "slug": "bean-there",
+        "price": 5.25,
+        "size_oz": 16,
+        "source": "web",
+        "price_per_oz": 0.33,
+        "delta_pct": 6.06,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Cold Brew",
+        "slug": "starbucks",
+        "price": 5.25,
+        "size_oz": 16,
+        "source": "seed",
+        "price_per_oz": 0.33,
+        "delta_pct": 6.06,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Matcha Latte",
+        "slug": "us",
+        "price": 5.25,
+        "size_oz": 12,
+        "source": "us",
+        "price_per_oz": 0.44,
+        "delta_pct": 0,
+        "cheapest": true,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Matcha Latte",
+        "slug": "daily-grind",
+        "price": 5.45,
+        "size_oz": 12,
+        "source": "web",
+        "price_per_oz": 0.45,
+        "delta_pct": 3.81,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Matcha Latte",
+        "slug": "bean-there",
+        "price": 5.5,
+        "size_oz": 12,
+        "source": "web",
+        "price_per_oz": 0.46,
+        "delta_pct": 4.76,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Matcha Latte",
+        "slug": "starbucks",
+        "price": 5.95,
+        "size_oz": 12,
+        "source": "seed",
+        "price_per_oz": 0.5,
+        "delta_pct": 13.33,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Croissant",
+        "slug": "us",
+        "price": 3.5,
+        "size_oz": null,
+        "source": "us",
+        "price_per_oz": null,
+        "delta_pct": 0,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Croissant",
+        "slug": "daily-grind",
+        "price": 3.25,
+        "size_oz": null,
+        "source": "web",
+        "price_per_oz": null,
+        "delta_pct": -7.14,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Croissant",
+        "slug": "bean-there",
+        "price": 3.75,
+        "size_oz": null,
+        "source": "web",
+        "price_per_oz": null,
+        "delta_pct": 7.14,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Croissant",
+        "slug": "joes-bakery",
+        "price": 3,
+        "size_oz": null,
+        "source": "phone",
+        "price_per_oz": null,
+        "delta_pct": -14.29,
+        "cheapest": true,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Croissant",
+        "slug": "starbucks",
+        "price": 3.95,
+        "size_oz": null,
+        "source": "seed",
+        "price_per_oz": null,
+        "delta_pct": 12.86,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Blueberry Muffin",
+        "slug": "us",
+        "price": 3.25,
+        "size_oz": 4,
+        "source": "us",
+        "price_per_oz": 0.81,
+        "delta_pct": 0,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Blueberry Muffin",
+        "slug": "daily-grind",
+        "price": 3.15,
+        "size_oz": 4,
+        "source": "web",
+        "price_per_oz": 0.79,
+        "delta_pct": -3.08,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Blueberry Muffin",
+        "slug": "bean-there",
+        "price": 3.45,
+        "size_oz": 4,
+        "source": "web",
+        "price_per_oz": 0.86,
+        "delta_pct": 6.15,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Blueberry Muffin",
+        "slug": "joes-bakery",
+        "price": 2.95,
+        "size_oz": 4,
+        "source": "phone",
+        "price_per_oz": 0.74,
+        "delta_pct": -9.23,
+        "cheapest": true,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Blueberry Muffin",
+        "slug": "starbucks",
+        "price": 3.75,
+        "size_oz": 4,
+        "source": "seed",
+        "price_per_oz": 0.94,
+        "delta_pct": 15.38,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Breakfast Sandwich",
+        "slug": "us",
+        "price": 7.5,
+        "size_oz": null,
+        "source": "us",
+        "price_per_oz": null,
+        "delta_pct": 0,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Breakfast Sandwich",
+        "slug": "daily-grind",
+        "price": 7.95,
+        "size_oz": null,
+        "source": "web",
+        "price_per_oz": null,
+        "delta_pct": 6,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Breakfast Sandwich",
+        "slug": "bean-there",
+        "price": 7.75,
+        "size_oz": null,
+        "source": "web",
+        "price_per_oz": null,
+        "delta_pct": 3.33,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Breakfast Sandwich",
+        "slug": "joes-bakery",
+        "price": 6.95,
+        "size_oz": null,
+        "source": "phone",
+        "price_per_oz": null,
+        "delta_pct": -7.33,
+        "cheapest": true,
+        "changed_at": null,
+        "prev_price": null
+      },
+      {
+        "product": "Breakfast Sandwich",
+        "slug": "starbucks",
+        "price": 7.95,
+        "size_oz": null,
+        "source": "seed",
+        "price_per_oz": null,
+        "delta_pct": 6,
+        "cheapest": false,
+        "changed_at": null,
+        "prev_price": null
+      }
+    ]
+  },
+  "threats": [
+    {
+      "slug": "daily-grind",
+      "name": "Daily Grind",
+      "score": 31,
+      "prev_score": 31,
+      "reason": "Threat: 250m away, new café opened nearby this week",
+      "sparkline": [
+        28,
+        28,
+        29,
+        29,
+        31,
+        31,
+        31
+      ]
+    },
+    {
+      "slug": "joes-bakery",
+      "name": "Joe's Bakery",
+      "score": 28,
+      "prev_score": 28,
+      "reason": "Threat: prices 9% below you, 800m away",
+      "sparkline": [
+        28,
+        28,
+        28,
+        28,
+        28,
+        28,
+        28
+      ]
+    },
+    {
+      "slug": "bean-there",
+      "name": "Bean There Café",
+      "score": 10,
+      "prev_score": 14,
+      "reason": "Threat ↓: raised latte 2 weeks ago, 600m away",
+      "sparkline": [
+        14,
+        14,
+        14,
+        10,
+        10,
+        10,
+        10
+      ]
+    },
+    {
+      "slug": "starbucks",
+      "name": "Starbucks",
+      "score": 10,
+      "prev_score": 10,
+      "reason": "Threat: 400m away, priced above you",
+      "sparkline": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10
+      ]
+    }
+  ],
+  "insights": [],
+  "signals": [
+    {
+      "id": 1,
+      "competitor_slug": "daily-grind",
+      "competitor_name": "Daily Grind",
+      "type": "opening",
+      "headline": "New café 'Corner Bean' opened on Gould St, 200m from Daily Grind",
+      "url": null,
+      "source": "demo",
+      "at": "2026-11-25T17:00:00.000Z",
+      "demo": true
+    },
+    {
+      "id": 2,
+      "competitor_slug": "daily-grind",
+      "competitor_name": "Daily Grind",
+      "type": "hiring",
+      "headline": "Daily Grind posting for 2 baristas",
+      "url": null,
+      "source": "demo",
+      "at": "2026-11-18T17:00:00.000Z",
+      "demo": true
+    },
+    {
+      "id": 3,
+      "competitor_slug": "starbucks",
+      "competitor_name": "Starbucks",
+      "type": "news",
+      "headline": "Starbucks rolls out its winter drink menu in Toronto",
+      "url": null,
+      "source": "demo",
+      "at": "2026-11-23T17:00:00.000Z",
+      "demo": true
+    }
+  ],
+  "research": [],
+  "listening": false,
+  "last_scan_at": "2026-11-28T16:59:52.000Z"
+}

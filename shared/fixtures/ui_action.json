@@ -1,0 +1,8 @@
+{
+  "action": "zoom",
+  "params": {
+    "competitor": "daily-grind",
+    "days": 30
+  },
+  "toast": "Showing Daily Grind · last 30 days"
+}

@@ -1,0 +1,24 @@
+{
+  "id": 1,
+  "mention_id": 1,
+  "name": "Pilot Coffee",
+  "status": "ready",
+  "summary": "Pilot Coffee Roasters is a Toronto specialty roaster with several cafés. Search found a location about 650m from you.",
+  "distance_m": 650,
+  "prices": [
+    {
+      "product": "Latte",
+      "price": 5.25,
+      "source": "menu page"
+    }
+  ],
+  "news": [
+    {
+      "headline": "Example headline - replaced by real Nimble search results",
+      "url": "https://example.com",
+      "source": "example"
+    }
+  ],
+  "threat_estimate": 22,
+  "created_at": "2026-11-28T17:00:00.000Z"
+}

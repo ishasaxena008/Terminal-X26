@@ -1,0 +1,16 @@
+{
+  "answer": "Daily Grind cut its latte from $4.75 to $3.95 today, 3 days after Corner Bean opened 200m away.",
+  "sources": [
+    {
+      "type": "change",
+      "id": 2,
+      "label": "Latte price cut"
+    },
+    {
+      "type": "signal",
+      "id": 1,
+      "label": "Corner Bean opening"
+    }
+  ],
+  "anchor": "cell:daily-grind:Latte"
+}
