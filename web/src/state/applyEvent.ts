@@ -4,6 +4,10 @@ import { cellKey, get, set, toast } from './store'
 import { applyUiAction, highlightCell } from './view'
 
 let answerId = 1
+
+/** set by lib/ws.ts so a `state_reset` event refetches GET /api/state */
+let onStateReset: () => void = () => {}
+export function setStateResetHandler(fn: () => void) { onStateReset = fn }
 const FLASH_MS = 4500
 
 function patchAction(a: ActionOut) {
@@ -112,6 +116,13 @@ export function applyEvent(evt: LiveEvent) {
     }
     case 'speak':
       speak(evt.payload.text)
+      break
+    case 'toast':
+      if (evt.payload?.text) toast(evt.payload.text, 'info')
+      break
+    case 'state_reset':
+      set({ answer: null, askPending: null, justApproved: null, flashing: {}, highlight: null })
+      onStateReset()
       break
     case 'error':
       toast(`⚠ ${evt.payload.where}: ${evt.payload.message}`, 'error', 6000)

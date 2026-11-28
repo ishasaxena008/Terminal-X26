@@ -109,7 +109,7 @@ export function AskLayer() {
             <p className="text-lg leading-snug text-ink">{answer.answer}</p>
             {answer.sources?.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-1.5">
-                {answer.sources.map((s) => <Badge key={`${s.type}-${s.id}`} tone="accent">{s.type === 'signal' ? '📰' : s.type === 'change' ? '↕' : '•'} {s.label}</Badge>)}
+                {answer.sources.map((s) => <Badge key={`${s.type}-${s.id}`} tone="accent" title={s.label} className="max-w-full"><span>{s.type === 'signal' ? '📰' : s.type === 'change' ? '↕' : '•'}</span><span className="truncate">{s.label}</span></Badge>)}
               </div>
             )}
           </motion.div>

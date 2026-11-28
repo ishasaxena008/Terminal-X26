@@ -105,7 +105,7 @@ export function FallbackTimeline({ className }: { className?: string }) {
             </g>
           ))}
           {markers.map(({ s, x }) => (
-            <g key={s.id} data-hover-id={`marker:${s.id}`} onMouseEnter={() => postHover({ element_id: `marker:${s.id}`, kind: 'news_marker', competitor: s.competitor_slug ?? undefined, date: s.at, label: s.headline })}>
+            <g key={s.id} data-hover-id={`marker:signal:${s.id}`} onMouseEnter={() => postHover({ element_id: `marker:signal:${s.id}`, kind: 'news_marker', competitor: s.competitor_slug ?? undefined, date: s.at, label: s.headline })}>
               <line x1={x} x2={x} y1={P.t} y2={H - P.b} stroke="#22D3EE" strokeDasharray="3 4" opacity={0.5} />
               <text x={x} y={P.t + 12} textAnchor="middle" fontSize="16">{MARKER[s.type] ?? '•'}</text>
               <title>{s.headline}</title>

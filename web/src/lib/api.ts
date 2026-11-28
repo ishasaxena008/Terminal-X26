@@ -25,7 +25,12 @@ async function req<T>(method: 'GET' | 'POST', path: string, body?: unknown, time
       },
       body: body !== undefined ? JSON.stringify(body) : method === 'POST' ? '{}' : undefined,
     })
-    if (!res.ok) throw new ApiError(res.status, (await res.text().catch(() => '')) || res.statusText)
+    if (!res.ok) {
+      const text = await res.text().catch(() => '')
+      let msg = text || res.statusText
+      try { const d = JSON.parse(text)?.detail; if (d) msg = typeof d === 'string' ? d : JSON.stringify(d) } catch { /* not JSON */ }
+      throw new ApiError(res.status, msg)
+    }
     return (await res.json()) as T
   } finally {
     clearTimeout(t)

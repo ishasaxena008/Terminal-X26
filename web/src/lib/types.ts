@@ -86,6 +86,7 @@ export interface Signal {
   id: number
   competitor_id?: number | null
   competitor_slug?: string | null
+  competitor_name?: string | null
   type: 'news' | 'opening' | 'review' | 'hiring'
   headline: string
   url: string | null
@@ -147,6 +148,9 @@ export interface EventMap {
   speak: { text: string }
   error: { where: string; message: string }
   heartbeat: Record<string, unknown>
+  hello: Record<string, unknown>
+  state_reset: Record<string, unknown>
+  toast: { text: string }
   call_started: unknown
   call_transcript: unknown
   call_ended: unknown

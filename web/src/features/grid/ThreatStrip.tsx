@@ -10,9 +10,9 @@ const scoreColor = (s: number) => (s >= 65 ? '#F43F5E' : s >= 40 ? '#F59E0B' : '
 function ThreatCard({ t }: { t: ThreatOut }) {
   const comp = useStore((s) => s.competitors.find((c) => c.slug === t.slug))
   const scanning = useStore((s) => !!s.scanning[t.slug])
-  const highlighted = useStore((s) => s.highlight?.key === `card:${t.slug}`)
+  const highlighted = useStore((s) => s.highlight?.key === `threat:${t.slug}`)
   const hover = useHoverContext({
-    element_id: `card:${t.slug}`, kind: 'competitor_card', competitor: t.slug, value: t.score,
+    element_id: `threat:${t.slug}`, kind: 'competitor_card', competitor: t.slug, value: t.score,
     label: `${t.name} threat score ${t.score} (${t.reason})`,
   })
   const delta = t.score - t.prev_score

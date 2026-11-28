@@ -15,20 +15,21 @@ function num(v: unknown): number | null {
 export function applyUiAction(a: UiAction) {
   const p = a.params ?? {}
   switch (a.action) {
-    case 'filter': {
-      const next: Partial<ViewState> = {}
+    case 'filter':
+    case 'zoom': {
+      // the backend sends `zoom {competitor, days}` for "show me X over the last month"
+      const next: Partial<ViewState> = { compare: null }
       if ('competitor' in p) next.competitor = p.competitor ? resolveSlug(p.competitor) : null
       const product = resolveProduct(p.product)
       if (product) next.product = product
       const days = num(p.days)
       if (days) next.days = days
-      next.compare = null
+      else if (a.action === 'zoom' && p.direction) {
+        const cur = get().view.days
+        next.days = p.direction === 'out' ? Math.min(365, cur * 2) : Math.max(7, Math.round(cur / 2))
+      }
+      if (a.action === 'zoom' && (p.target === 'timeline' || p.target === 'grid')) next.fullscreen = p.target
       push(next)
-      break
-    }
-    case 'zoom': {
-      const days = num(p.days) ?? (p.direction === 'out' ? get().view.days * 2 : Math.max(7, Math.round(get().view.days / 2)))
-      push({ days, fullscreen: (p.target as ViewState['fullscreen']) ?? get().view.fullscreen })
       break
     }
     case 'compare': {
@@ -63,7 +64,7 @@ export function applyUiAction(a: UiAction) {
       const slug = resolveSlug(p.competitor)
       const product = resolveProduct(p.product)
       if (slug && product) highlightCell(slug, product)
-      else if (slug) set({ highlight: { key: `card:${slug}`, until: Date.now() + 5000 } })
+      else if (slug) set({ highlight: { key: `threat:${slug}`, until: Date.now() + 5000 } })
       break
     }
   }

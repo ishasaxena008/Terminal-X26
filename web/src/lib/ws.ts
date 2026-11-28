@@ -1,6 +1,6 @@
 // Connection manager: decides live vs mock, loads /api/state, keeps /ws open with auto-reconnect.
 import { useEffect } from 'react'
-import { applyEvent } from '@/state/applyEvent'
+import { applyEvent, setStateResetHandler } from '@/state/applyEvent'
 import { get, loadState, set, toast } from '@/state/store'
 import { api } from './api'
 import { MOCK_SETTING, WS_URL } from './config'
@@ -22,6 +22,7 @@ function dispatch(e: LiveEvent) {
   listeners.forEach((fn) => fn(e))
 }
 setMockEmitter(dispatch)
+setStateResetHandler(() => { reloadState().catch(() => {}) })
 
 export async function reloadState() {
   loadState(await api.state())

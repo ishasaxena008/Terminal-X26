@@ -1,4 +1,4 @@
 # Person 5 status (Frontend A)
-- **Done:** web/ scaffold (Vite+React+TS+Tailwind v4+framer-motion+zustand), UI kit, typed API client, WS hook with reconnect, store, useHoverContext, shell, threat strip, price grid, alert feed + approval, point-and-ask bubbles, ui_action handling with a back stack, queued speech + mute, Ctrl+Shift+D debug panel, offline banner, mock mode (auto-switches to live). Full demo flow runs in mock mode at 1920×1080.
-- **Next:** test against Person 1's real backend and WS once it's on main; switch to shared/fixtures once they land (picked up automatically).
-- **Blocked:** nothing. Person 6: see web/src/app/README.md for the slot exports.
+- **Done:** rebased on Person 1's skeleton and replaced the placeholder web shell (Tailwind v4, so postcss/tailwind.config removed). Adapted to CONTRACT.md: `threat:<slug>` / `marker:signal:<id>` hover ids, `state_reset` refetch, `toast`/`hello` events, `zoom {competitor, days}`. Tested against the real backend: live WS, hover → /api/context, real select → approve updates the "us" column, ask bubble anchored with sources, voice UI + back, reset, VoiceOS toasts. No HTTP or console errors.
+- **Next:** rerun the full scan → alert flow once Person 2's `detect_changes` and watcher land (main still has stubs, so a demo-site price change doesn't create a Change yet).
+- **Blocked:** nothing.
