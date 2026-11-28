@@ -149,7 +149,8 @@ def _template_briefing(data: dict[str, Any]) -> list[str]:
             second = recent_changes[1]
             sec_kind = getattr(second, "kind", "")
             if sec_kind == "fee_added":
-                summary = summary.rstrip(".") + f", alongside a new fee ({getattr(second, 'after', 'add-on fee')})."
+                from .insights import fee_description
+                summary = summary.rstrip(".") + f", alongside a new fee ({fee_description(second)})."
         sentences.append(f"The biggest move: {summary}")
     elif data["recent_signals"]:
         sig = data["recent_signals"][0]

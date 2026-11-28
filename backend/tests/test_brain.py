@@ -495,7 +495,7 @@ class TestSignalGridBrain(unittest.TestCase):
             kind="fee_added",
             product=None,
             before=None,
-            after="$0.50 oat-milk fee",
+            after=None,  # the engine stores fees with after=None; the fee text lives in summary
             pct=None,
             severity="high",
             summary="Daily Grind added a $0.50 oat-milk fee.",
@@ -589,7 +589,7 @@ class TestSignalGridBrain(unittest.TestCase):
             kind="fee_added",
             product=None,
             before=None,
-            after="$0.50 oat-milk fee",
+            after=None,  # the engine stores fees with after=None; the fee text lives in summary
             pct=None,
             severity="high",
             summary="Bean There Café added a $0.50 oat-milk fee.",

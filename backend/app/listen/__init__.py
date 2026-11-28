@@ -24,6 +24,11 @@ _BUSINESS_WORDS = r"café|cafe|coffee|bakery|roastery|roasters|espresso|tea"
 _CALLED = re.compile(
     rf"(?i:called|named)\s+(?P<name>[A-Z][\w'’&.-]*(?:\s+[A-Z][\w'’&.-]*){{0,4}})\s+(?P<kind>(?i:{_BUSINESS_WORDS}))\b",
 )
+# "a new bakery called Maple Crumb" (category word BEFORE the name)
+_KIND_CALLED = re.compile(
+    rf"(?i:{_BUSINESS_WORDS}|coffee\s+shop|shop|spot|place)\s+(?i:called|named)\s+"
+    rf"(?P<name>[A-Z][\w'’&.-]*(?:\s+[A-Z][\w'’&.-]*){{0,4}})",
+)
 _DIRECT = re.compile(
     rf"\b([A-Z][\w'’&.-]*(?:\s+[A-Z][\w'’&.-]*){{0,3}}\s+(?i:{_BUSINESS_WORDS}))\b",
 )
@@ -37,6 +42,9 @@ def _regex_entities(text: str) -> list[str]:
         # “Pilot Coffee” is commonly the full brand; “Maple Crumb bakery” is
         # normally spoken with bakery as a category, not as part of the name.
         candidates.append(name if kind.casefold() in {"café", "cafe", "bakery"} else f"{name} {kind}")
+    if not candidates:
+        for match in _KIND_CALLED.finditer(text or ""):
+            candidates.append(match.group("name").strip(" .,!?"))
     for match in _DIRECT.finditer(text or ""):
         candidates.append(match.group(1).strip(" .,!?"))
 

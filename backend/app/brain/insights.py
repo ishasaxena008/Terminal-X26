@@ -27,6 +27,28 @@ from .serializers import serialize_action, serialize_insight, serialize_threat
 from .threats import recompute_threats
 
 
+def fee_description(change: Any) -> str:
+    """Human wording for a fee change, e.g. "Oat milk surcharge: $0.50".
+
+    The engine stores fee changes with numeric before/after = None and puts the fee text in `summary`
+    ("Daily Grind added a new fee: Oat milk surcharge: $0.50."), so read it from there.
+    """
+    kind = getattr(change, "kind", "")
+    raw = getattr(change, "before" if kind == "fee_removed" else "after", None)
+    if isinstance(raw, str) and raw.strip():
+        return raw.strip()
+    summary = (getattr(change, "summary", "") or "").strip()
+    m = re.search(r"\bfee:\s*(.+?)\.?$", summary, re.IGNORECASE)            # "...added a new fee: X."
+    if m:
+        return m.group(1).strip()
+    m = re.search(r"\b(?:added|removed)\s+(?:a\s+|an\s+|the\s+|its\s+)?(.+?\bfee)\b", summary, re.IGNORECASE)
+    if m and not re.fullmatch(r"(?:a\s+)?new\s+fee", m.group(1), re.IGNORECASE):  # "...added a $0.50 oat-milk fee."
+        return m.group(1).strip()
+    if isinstance(raw, (int, float)):
+        return f"${raw:.2f} fee"
+    return "a new add-on fee" if kind != "fee_removed" else "a fee"
+
+
 def _find_our_menu_item(session: Any, product: str | None) -> Any | None:
     if not product:
         return None
@@ -189,13 +211,13 @@ def _template_insight_and_connection(
             f"giving you a clear portion-size advantage to highlight."
         )
     elif kind == "fee_added":
-        fee_desc = getattr(change, "after", None) or getattr(change, "summary", "a new fee")
+        fee_desc = fee_description(change)
         insight_text = (
             f"{comp_name} added a new fee ({fee_desc}), raising the real checkout price for customers "
             f"who customize their drinks."
         )
     elif kind == "fee_removed":
-        fee_desc = getattr(change, "before", None) or "a fee"
+        fee_desc = fee_description(change)
         insight_text = f"{comp_name} removed {fee_desc}, lowering total checkout cost for regulars."
     elif kind == "policy_changed":
         insight_text = getattr(change, "summary", "") or f"{comp_name} updated its store policy."
@@ -559,17 +581,10 @@ def on_change(session: Any, change: Any) -> Any:
         )
         if recent_pair is not None:
             existing_insight, primary_change = recent_pair
-            fee_desc = str(
-                getattr(change, "after", None)
-                or getattr(change, "before", None)
-                or getattr(change, "summary", "")
-                or "a new add-on fee"
-            ).strip()
+            fee_desc = fee_description(change)
             if kind == "fee_added":
                 fee_sentence = (
                     f"They also added a new fee ({fee_desc}), likely offsetting margin loss from the lower menu price."
-                    if not fee_desc.lower().startswith("daily grind")
-                    else f"{fee_desc.rstrip('.')}, likely offsetting margin loss from the lower menu price."
                 )
             else:
                 fee_sentence = f"They also removed a fee ({fee_desc})."
