@@ -51,8 +51,10 @@ export function AskLayer() {
   // auto-dismiss the bubble
   useEffect(() => {
     if (!answer) return
-    const t = setTimeout(() => set((s) => (s.answer?.id === answer.id ? { answer: null } : {})), 14000)
-    return () => clearTimeout(t)
+    const t = setTimeout(() => set((s) => (s.answer?.id === answer.id ? { answer: null } : {})), 12000)
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') set((s) => (s.answer?.id === answer.id ? { answer: null } : {})) }
+    window.addEventListener('keydown', onKey)
+    return () => { clearTimeout(t); window.removeEventListener('keydown', onKey) }
   }, [answer])
 
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1920
