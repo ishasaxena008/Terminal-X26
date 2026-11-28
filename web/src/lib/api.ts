@@ -4,7 +4,7 @@ import { API_BASE, API_TOKEN } from './config'
 import { mock } from './mock/backend'
 import type {
   ActionOut, AnswerOut, ChangeOut, Competitor, HistorySeries, HoverContext, InsightOut, PriceGrid,
-  ResearchCard, Signal, StateOut, ThreatOut, UiAction,
+  QueryOut, ResearchCard, Signal, StateOut, ThreatOut, UiAction,
 } from './types'
 
 export class ApiError extends Error {
@@ -73,6 +73,8 @@ export const api = {
 
   context: (ctx: HoverContext) => (isMock() ? mock.context() : req<{ ok: boolean }>('POST', '/context', ctx, 3000)),
   ask: (question: string) => (isMock() ? mock.ask({ question }) : req<AnswerOut>('POST', '/ask', { question }, 15000)),
+  /** Type-anything: a website to track, our prices, "research X", or a question. Live backend only. */
+  query: (text: string) => req<QueryOut>('POST', '/query', { text }, 60000),
   ui: (command: string) => (isMock() ? mock.ui({ command }) : req<UiAction>('POST', '/ui', { command })),
   mentions: (text: string, source: 'listen' | 'dictation' | 'debug') =>
     isMock() ? mock.mentions({ text, source }) : req<{ entities: string[] }>('POST', '/mentions', { text, source }),

@@ -110,9 +110,55 @@ def _not_found_card(name: str, mention_id: int | None) -> dict[str, Any]:
     }
 
 
+_RESEARCH_SYSTEM = (
+    "You research local competitors for an independent café owner. Use Google Search. "
+    "Report only facts you found in search results; never guess prices or addresses. "
+    "Reply with ONLY a JSON object, no prose, no code fences."
+)
+
+
+def _area() -> str:
+    from ..config import env
+    lat, lng = env("OUR_LAT"), env("OUR_LNG")
+    return env("OUR_AREA") or (f"near latitude {lat}, longitude {lng}" if lat and lng else "")
+
+
 async def _research_entity(name: str, mention_id: int | None) -> dict[str, Any]:
-    """Return verified research or an honest fallback; never invent facts."""
-    return _not_found_card(name, mention_id)
+    """Google-Search-grounded research via Gemini. Never invents facts: anything not found stays empty,
+    and with no key / no results it returns the honest not_found card."""
+    area = _area()
+    prompt = (
+        f'Research the business "{name}"' + (f" {area}" if area else "") + ". "
+        'Return JSON: {"found": bool, "summary": "2 short sentences: what it is, where, anything notable", '
+        '"address": "street address or empty", '
+        '"prices": [{"product": "Latte", "price": 4.5}] (only prices you actually saw, else []), '
+        '"news": [{"headline": "...", "source": "site name"}] (recent news or reviews, max 3, else [])}'
+    )
+    out = await llm.agenerate_grounded(prompt, system=_RESEARCH_SYSTEM, max_tokens=700)
+    data = llm._parse_json(out["text"]) if out else None
+    if not isinstance(data, dict) or not data.get("found"):
+        return _not_found_card(name, mention_id)
+    sources = out.get("sources") or []
+    news = []
+    for i, n in enumerate((data.get("news") or [])[:3]):
+        if isinstance(n, dict) and n.get("headline"):
+            src = sources[i] if i < len(sources) else {}
+            news.append({"headline": str(n["headline"]), "source": str(n.get("source") or src.get("title") or ""),
+                         "url": src.get("url")})
+    if not news:   # still show where the facts came from
+        news = [{"headline": s["title"], "source": s["title"], "url": s["url"]} for s in sources[:3]]
+    prices = []
+    for pr in data.get("prices") or []:
+        try:
+            prices.append({"product": str(pr["product"]), "price": round(float(pr["price"]), 2)})
+        except (KeyError, TypeError, ValueError):
+            continue
+    summary = str(data.get("summary") or "").strip()
+    if data.get("address"):
+        summary = f"{summary} Address: {data['address']}.".strip()
+    return {"mention_id": mention_id, "name": name, "status": "ready",
+            "summary": summary or f"Found {name} online.", "distance_m": None,
+            "prices": prices[:8], "news": news, "threat_estimate": None}
 
 
 async def _research_and_save(name: str, mention_id: int) -> None:

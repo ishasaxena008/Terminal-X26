@@ -1,20 +1,16 @@
+import { Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { timeAgo } from '@/lib/format'
 import { setMuted } from '@/lib/speech'
 import { cx } from '@/lib/ui'
 import { useStore } from '@/state/store'
-import { ListeningPill } from './slots'
+import { ListenButton } from '@/features/insights/ListenButton'
 
-function Radar() {
+function Mark() {
   return (
-    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden>
-      <circle cx="16" cy="16" r="13" fill="none" stroke="#22D3EE" strokeWidth="1.5" opacity=".35" />
-      <circle cx="16" cy="16" r="7" fill="none" stroke="#22D3EE" strokeWidth="1.5" opacity=".7" />
-      <g style={{ transformOrigin: '16px 16px', animation: 'spin 4s linear infinite' }}>
-        <path d="M16 16 L27 9" stroke="#22D3EE" strokeWidth="2.5" strokeLinecap="round" />
-      </g>
-      <circle cx="16" cy="16" r="2.2" fill="#22D3EE" />
-      <style>{'@keyframes spin{to{transform:rotate(360deg)}}'}</style>
+    <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden>
+      <rect width="32" height="32" rx="7" fill="currentColor" />
+      <path d="M9 21.5h3.5v-6H9zM14.25 21.5h3.5v-11h-3.5zM19.5 21.5H23V13h-3.5z" fill="var(--color-bg)" />
     </svg>
   )
 }
@@ -25,30 +21,45 @@ export function TopBar() {
   const scanning = useStore((s) => Object.values(s.scanning).some(Boolean))
   const muted = useStore((s) => s.muted)
   const mode = useStore((s) => s.mode)
+  const online = useStore((s) => s.backendOnline)
+  const ourName = useStore((s) => s.grid?.columns.find((c) => c.is_us)?.name)
   const [, tick] = useState(0)
-  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t) }, [])
+  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 15000); return () => clearInterval(t) }, [])
+
+  const n = competitors.length
+  const status = !online && mode !== 'mock'
+    ? 'Not connected'
+    : scanning
+      ? 'Checking competitor sites…'
+      : n === 0
+        ? 'No competitors tracked yet'
+        : `Watching ${n} competitor${n === 1 ? '' : 's'} · checked ${timeAgo(last)}`
 
   return (
-    <header className="flex items-center gap-5 border-b border-line bg-bg/90 px-6 py-3 backdrop-blur">
-      <div className="flex items-center gap-2.5">
-        <Radar />
-        <span className="text-2xl font-bold tracking-tight">SignalGrid</span>
-        <span className="text-2xl font-light text-ink-3">·</span>
-        <span className="text-2xl font-medium text-ink-2">Priya’s Café</span>
+    <header className="flex h-14 shrink-0 items-center gap-4 border-b border-line bg-bg px-5">
+      <div className="flex items-center gap-2.5 text-ink">
+        <Mark />
+        <span className="text-[1.05rem] font-semibold tracking-[-0.01em]">SignalGrid</span>
+        {ourName && <span className="text-[1.05rem] text-ink-3">/ {ourName}</span>}
       </div>
-      <div className="flex items-center gap-2 text-base text-ink-2">
-        <span className={cx('h-2 w-2 rounded-full', scanning ? 'animate-pulse-dot bg-accent' : 'bg-green')} />
-        Watching {competitors.length || '–'} competitors · {scanning ? 'scanning now…' : `last scan ${timeAgo(last)}`}
+      <div className="flex items-center gap-2 text-sm text-ink-2">
+        <span
+          aria-hidden
+          className={cx('h-1.5 w-1.5 rounded-full', !online && mode !== 'mock' ? 'bg-danger' : scanning ? 'animate-pulse-dot bg-accent' : 'bg-green')}
+        />
+        {status}
       </div>
-      <div className="ml-auto flex items-center gap-3">
-        {mode === 'mock' && <span className="rounded-md border border-amber/40 px-2 py-0.5 text-xs font-semibold text-amber">MOCK DATA</span>}
-        <ListeningPill />
+      <div className="ml-auto flex items-center gap-1.5">
+        {mode === 'mock' && <span className="rounded-md bg-amber-soft px-2 py-0.5 text-xs font-medium text-amber">Sample data</span>}
+        <ListenButton />
         <button
           onClick={() => setMuted(!muted)}
-          title={muted ? 'Unmute spoken updates' : 'Mute spoken updates'}
-          className="cursor-pointer rounded-full border border-line-2 px-3 py-1 text-sm text-ink-2 hover:text-ink"
+          aria-pressed={!muted}
+          title={muted ? 'Read updates aloud' : 'Stop reading updates aloud'}
+          className="flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm text-ink-2 transition-colors duration-150 hover:bg-ink/5 hover:text-ink"
         >
-          {muted ? '🔇 Muted' : '🔊 Voice'}
+          {muted ? <VolumeX size={16} strokeWidth={1.75} aria-hidden /> : <Volume2 size={16} strokeWidth={1.75} aria-hidden />}
+          {muted ? 'Muted' : 'Speak'}
         </button>
       </div>
     </header>

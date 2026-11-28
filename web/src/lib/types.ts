@@ -108,6 +108,20 @@ export interface ResearchCard {
   created_at: string
 }
 
+export interface QuerySource { label: string; url?: string | null }
+/** POST /api/query: the type-anything box (see backend/app/query.py). */
+export interface QueryOut {
+  kind: 'answer' | 'tracked' | 'menu' | 'research' | 'error'
+  text: string
+  bullets: string[]
+  sources: QuerySource[]
+  question: string
+  at: string
+  competitor?: string
+  research?: string[]
+  offline?: boolean
+}
+
 export interface AnswerOut { answer: string; sources: Source[]; anchor: string | null }
 
 export type UiActionName = 'filter' | 'zoom' | 'compare' | 'open' | 'back' | 'fullscreen' | 'highlight'

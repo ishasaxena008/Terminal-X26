@@ -1,6 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { Badge } from '@/lib/ui'
 import { set, useStore } from '@/state/store'
 
 type Rect = { top: number; left: number; width: number; height: number }
@@ -36,7 +35,7 @@ function useRects(ids: string[]) {
 const BUBBLE_W = 380
 
 /**
- * Point-and-ask overlay: soft cyan rings on the hovered element(s) while an ask is pending,
+ * Point-and-ask overlay: an outline on the hovered element(s) on the hovered element(s) while an ask is pending,
  * then a speech-bubble answer anchored to `answer.anchor`, with source chips.
  * Works for any element that used useHoverContext (it finds them by data-hover-id).
  */
@@ -75,16 +74,16 @@ export function AskLayer() {
         {rects.map((r, i) => r && (
           <motion.div
             key={ringIds[i]}
-            initial={{ opacity: 0, scale: 1.15 }}
-            animate={{ opacity: 1, scale: 1 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
+            transition={{ duration: 0.15, ease: 'easeOut' }}
             className="ask-ring absolute"
             style={{ top: r.top - 3, left: r.left - 3, width: r.width + 6, height: r.height + 6 }}
           >
             {askPending && i === 0 && (
-              <span className="absolute -top-7 left-0 flex items-center gap-1.5 whitespace-nowrap rounded-md bg-accent px-2 py-0.5 text-xs font-semibold text-bg">
-                <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-bg" /> thinking…
+              <span className="absolute -top-7 left-0 flex items-center gap-1.5 whitespace-nowrap rounded-md bg-ink px-2 py-0.5 text-xs font-medium text-white">
+                <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-white" /> Looking into it…
               </span>
             )}
           </motion.div>
@@ -95,21 +94,23 @@ export function AskLayer() {
         {answer && bubblePos && (
           <motion.div
             key={answer.id}
-            initial={{ opacity: 0, scale: 0.92, x: bubblePos.side === 'right' ? -10 : bubblePos.side === 'left' ? 10 : 0, y: bubblePos.side === 'below' ? -8 : 0 }}
-            animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-            className="pointer-events-auto absolute rounded-2xl border border-accent/50 bg-[#0d1b24]/95 p-4 shadow-2xl shadow-black/60 backdrop-blur"
+            initial={{ opacity: 0, filter: 'blur(4px)', x: bubblePos.side === 'right' ? -8 : bubblePos.side === 'left' ? 8 : 0, y: bubblePos.side === 'below' ? -8 : 0 }}
+            animate={{ opacity: 1, filter: 'blur(0px)', x: 0, y: 0 }}
+            exit={{ opacity: 0, filter: 'blur(4px)', transition: { duration: 0.15, ease: 'easeOut' } }}
+            transition={{ duration: 0.3, ease: 'easeOut' }}
+            className="pointer-events-auto absolute cursor-pointer rounded-xl border border-transparent bg-panel p-4 shadow-[var(--shadow-pop)]"
             style={{ top: bubblePos.top, left: bubblePos.left, width: BUBBLE_W }}
             onClick={() => set({ answer: null })}
           >
-            {bubblePos.side === 'right' && <span className="absolute -left-2 top-5 h-4 w-4 rotate-45 border-b border-l border-accent/50 bg-[#0d1b24]" />}
-            {bubblePos.side === 'left' && <span className="absolute -right-2 top-5 h-4 w-4 rotate-45 border-r border-t border-accent/50 bg-[#0d1b24]" />}
-            {answer.question && <p className="mb-1.5 text-sm italic text-ink-3">“{answer.question}”</p>}
-            <p className="text-lg leading-snug text-ink">{answer.answer}</p>
+            {answer.question && <p className="mb-1.5 text-[0.85rem] text-ink-3">{answer.question}</p>}
+            <p className="text-[1rem] leading-relaxed text-ink">{answer.answer}</p>
             {answer.sources?.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-1.5">
-                {answer.sources.map((s) => <Badge key={`${s.type}-${s.id}`} tone="accent" title={s.label} className="max-w-full"><span>{s.type === 'signal' ? '📰' : s.type === 'change' ? '↕' : '•'}</span><span className="truncate">{s.label}</span></Badge>)}
+                {answer.sources.map((s) => (
+                  <span key={`${s.type}-${s.id}`} title={s.label} className="inline-flex max-w-full items-center rounded-md bg-panel-2 px-1.5 py-0.5 text-[0.75rem] text-ink-2 ring-1 ring-line ring-inset">
+                    <span className="truncate">{s.label}</span>
+                  </span>
+                ))}
               </div>
             )}
           </motion.div>

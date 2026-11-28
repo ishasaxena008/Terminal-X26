@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import select
 
 from . import engine, events, schemas, seed
-from .config import PUBLIC_BACKEND_URL, WATCHER_ENABLED, env
+from .config import PUBLIC_BACKEND_URL, WATCHER_ENABLED, env, SEED_DEMO
 from .db import init_db, new_session
 from .models import Competitor
 from .routes.api import router
@@ -57,8 +57,8 @@ events.add_hook(_grid_after_scan)
 async def lifespan(app: FastAPI):
     init_db()
     with new_session() as s:
-        if s.exec(select(Competitor)).first() is None:
-            log.info("empty DB - seeding")
+        if SEED_DEMO and s.exec(select(Competitor)).first() is None:
+            log.info("empty DB - seeding demo data (SEED_DEMO=true)")
             seed.seed(s)
     await events.start()
     if WATCHER_ENABLED:

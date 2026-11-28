@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from sqlmodel import Session, select
 
 from .. import brain, engine, events, listen, schemas, seed, state
-from ..config import API_TOKEN, DEMO_SITE_URL
+from ..config import SEED_DEMO, API_TOKEN, DEMO_SITE_URL
 from ..db import get_session, wipe_db
 from ..events import emit
 from ..models import Change, Competitor, Insight, ResearchCard, Signal, Threat, utcnow
@@ -192,6 +192,13 @@ def ask(body: schemas.AskIn, session: Session = Depends(get_session)):
     return out
 
 
+@router.post("/query", dependencies=auth)
+async def query(body: schemas.QueryIn, session: Session = Depends(get_session)):
+    """The type-anything box: a website, our prices, "research X", or a question. See app/query.py."""
+    from .. import query as q
+    return await q.run(session, body.text)
+
+
 @router.post("/ui", dependencies=auth)
 def ui(body: schemas.UiIn):
     out = brain.parse_ui_command(body.command) or {}
@@ -223,7 +230,8 @@ def reset(session: Session = Depends(get_session)):
     except Exception:
         pass
     wipe_db(session)
-    seed.seed(session)
+    if SEED_DEMO:
+        seed.seed(session)
     state.reset()
     emit("listening", {"on": False})
     emit("state_reset", {})

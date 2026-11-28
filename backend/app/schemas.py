@@ -17,11 +17,12 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from . import state
+from .config import OUR_NAME
 from .models import (Action, Change, Competitor, Insight, Item, OurMenuItem, ResearchCard, Signal, Snapshot,
                      Threat, utcnow)
 
 US_SLUG = "us"
-US_NAME = "Priya's Café"
+US_NAME = OUR_NAME
 
 
 # ---------------- request bodies ----------------
@@ -52,6 +53,10 @@ class HoverContext(BaseModel):
 
 class AskIn(BaseModel):
     question: str
+
+
+class QueryIn(BaseModel):
+    text: str
 
 
 class UiIn(BaseModel):

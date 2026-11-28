@@ -1,3 +1,4 @@
+import { ArrowLeftRight, Check, Link2, Pause, Tag } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from '@/lib/api'
 import { money, timeAgo } from '@/lib/format'
@@ -8,18 +9,18 @@ import { toast, useStore } from '@/state/store'
 
 const KIND_LABEL: Record<string, string> = {
   price_down: 'Price cut', price_up: 'Price rise', item_added: 'New item', item_removed: 'Item removed',
-  shrinkflation: 'Shrinkflation', fee_added: 'New fee', fee_removed: 'Fee removed', policy_changed: 'Policy change',
+  shrinkflation: 'Smaller size, same price', fee_added: 'New fee', fee_removed: 'Fee removed', policy_changed: 'Policy change',
 }
-const SEV_BAR: Record<string, string> = { high: 'bg-danger', medium: 'bg-amber', low: 'bg-ink-3' }
-const ACTION_ICON: Record<ActionOut['kind'], string> = { match: '⇄', promo: '🏷', hold: '⏸' }
+const ACTION_ICON: Record<ActionOut['kind'], typeof Tag> = { match: ArrowLeftRight, promo: Tag, hold: Pause }
+const SEV_LABEL = { high: 'Important', medium: 'Worth a look', low: 'Minor' } as const
 
 function ChangeHeader({ change }: { change: ChangeOut }) {
   return (
-    <div className="flex items-center gap-2">
-      <Badge tone={severityTone(change.severity)}>{change.severity.toUpperCase()}</Badge>
-      <span className="text-sm font-semibold text-ink-2">{KIND_LABEL[change.kind] ?? change.kind}</span>
-      <span className="text-sm text-ink-3">· {change.competitor_name}</span>
-      <span className="ml-auto text-xs text-ink-3">{timeAgo(change.detected_at)}</span>
+    <div className="flex items-center gap-2 text-[0.8rem]">
+      <Badge tone={severityTone(change.severity)}>{SEV_LABEL[change.severity]}</Badge>
+      <span className="font-medium text-ink">{KIND_LABEL[change.kind] ?? change.kind}</span>
+      <span className="truncate text-ink-3">{change.competitor_name}</span>
+      <span className="tnum ml-auto shrink-0 text-ink-3">{timeAgo(change.detected_at)}</span>
     </div>
   )
 }
@@ -29,12 +30,11 @@ export function PendingChangeCard({ change }: { change: ChangeOut }) {
   useEffect(() => { const t = setTimeout(() => setWaiting(false), 10000); return () => clearTimeout(t) }, [])
   const hover = useHoverContext({ element_id: `alert:change:${change.id}`, kind: 'alert', competitor: change.competitor_slug, product: change.product ?? undefined, label: change.summary })
   return (
-    <div {...hover} className="relative overflow-hidden rounded-xl border border-line bg-panel-2 p-3.5 pl-4.5">
-      <span className={cx('absolute inset-y-0 left-0 w-1', SEV_BAR[change.severity])} />
+    <article {...hover} className="rounded-xl border border-transparent bg-panel p-3.5 shadow-[var(--shadow-card)]">
       <ChangeHeader change={change} />
-      <p className="mt-1.5 text-base leading-snug">{change.summary}</p>
-      {waiting && <p className="mt-2 flex items-center gap-2 text-sm text-ink-3"><span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-accent" /> Working out what to do…</p>}
-    </div>
+      <p className="mt-1.5 text-[0.98rem] leading-snug text-ink">{change.summary}</p>
+      {waiting && <p className="mt-2 text-[0.85rem] text-ink-3">Working out what to do…</p>}
+    </article>
   )
 }
 
@@ -52,51 +52,54 @@ export function AlertCard({ insight }: { insight: InsightOut }) {
   const select = (a: ActionOut) =>
     api.select({ action_id: a.id }).then((r) => useStore.setState((s) => ({
       insights: s.insights.map((i) => (i.id === r.insight_id ? { ...i, actions: i.actions.map((x) => (x.id === r.id ? r : x)) } : i)),
-    }))).catch((e) => toast(`Couldn't select: ${e.message}`, 'error'))
+    }))).catch((e) => toast(`Couldn't select that: ${e.message}`, 'error'))
 
   return (
-    <div
+    <article
       {...hover}
       className={cx(
-        'relative overflow-hidden rounded-xl border bg-panel-2 p-3.5 pl-4.5',
-        fresh && change.severity === 'high' ? 'border-danger/40 shadow-[0_0_0_1px_rgba(244,63,94,.15),0_8px_30px_-12px_rgba(244,63,94,.35)]' : 'border-line',
+        'rounded-xl border bg-panel p-3.5 shadow-[var(--shadow-card)]',
+        fresh && change.severity === 'high' ? 'border-danger/35' : 'border-transparent',
       )}
     >
-      <span className={cx('absolute inset-y-0 left-0 w-1', SEV_BAR[change.severity])} />
       <ChangeHeader change={change} />
-      <p className="mt-1.5 text-[1.05rem] font-medium leading-snug">{change.summary}</p>
-      {insight.text && insight.text !== change.summary && <p className="mt-1 text-sm text-ink-2">{insight.text}</p>}
+      <p className="mt-1.5 text-[0.98rem] font-medium leading-snug text-ink">{change.summary}</p>
+      {insight.text && insight.text !== change.summary && <p className="mt-1 text-[0.92rem] leading-relaxed text-ink-2">{insight.text}</p>}
       {insight.connection && (
-        <p className="mt-2 rounded-lg border border-accent/25 bg-accent/[0.06] px-2.5 py-1.5 text-sm text-accent">
-          <span className="mr-1">🔗</span>{insight.connection}
-          {demoSource && <Badge className="ml-2 align-middle !text-[0.62rem]">demo data</Badge>}
+        <p className="mt-2 flex gap-2 rounded-lg bg-accent-soft px-2.5 py-2 text-[0.88rem] leading-snug text-ink">
+          <Link2 size={14} strokeWidth={2} className="mt-[0.2em] shrink-0 text-accent" aria-hidden />
+          <span>
+            {insight.connection}
+            {demoSource && <Badge className="ml-2 align-middle">sample data</Badge>}
+          </span>
         </p>
       )}
       {insight.actions.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {insight.actions.map((a) => (
-            <Button
-              key={a.id}
-              size="sm"
-              variant="chip"
-              disabled={anyPending || !!chosen || a.status === 'dismissed'}
-              onClick={() => select(a)}
-              className={cx(
-                'text-[0.82rem]',
-                a.status === 'awaiting_approval' && '!border-amber/70 !bg-amber/15 !text-amber !opacity-100',
-                a.status === 'approved' && '!border-green/70 !bg-green/15 !text-green !opacity-100',
-                a.status === 'dismissed' && 'line-through',
-              )}
-            >
-              <span>{ACTION_ICON[a.kind]}</span>{a.label}
-              {a.status === 'approved' && ' ✓'}
-            </Button>
-          ))}
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {insight.actions.map((a) => {
+            const Icon = a.status === 'approved' ? Check : ACTION_ICON[a.kind]
+            return (
+              <Button
+                key={a.id}
+                size="sm"
+                variant="chip"
+                disabled={anyPending || !!chosen || a.status === 'dismissed'}
+                onClick={() => select(a)}
+                className={cx(
+                  a.status === 'awaiting_approval' && '!bg-amber-soft !text-amber !opacity-100',
+                  a.status === 'approved' && '!bg-green-soft !text-green !opacity-100',
+                  a.status === 'dismissed' && 'line-through',
+                )}
+              >
+                <Icon size={13} strokeWidth={2} aria-hidden />{a.label}
+              </Button>
+            )
+          })}
         </div>
       )}
       {chosen?.draft?.new_price != null && (
-        <p className="mt-2 text-sm text-green">Applied: {chosen.draft.product} now {money(chosen.draft.new_price)}</p>
+        <p className="tnum mt-2 text-[0.85rem] text-green">Applied: {chosen.draft.product} is now {money(chosen.draft.new_price)}</p>
       )}
-    </div>
+    </article>
   )
 }

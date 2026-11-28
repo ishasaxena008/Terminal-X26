@@ -104,6 +104,60 @@ def generate(prompt: str, *, system: Optional[str] = None, json_mode: bool = Fal
         return None
 
 
+def generate_grounded(prompt: str, *, system: Optional[str] = None, temperature: float = 0.3,
+                      timeout: Optional[float] = None, max_tokens: int = 900) -> Optional[dict]:
+    """Like generate(), but Gemini may run Google Search first. Returns
+    {"text": str, "sources": [{"title": str, "url": str}]} or None on any failure.
+    Search results come from Google, so `sources` are real pages (Gemini picks them, we only pass them on)."""
+    if not available():
+        return None
+    timeout = timeout or max(_default_timeout(), 20.0)   # a search round-trip takes longer
+    client = _get_client(timeout)
+    if client is None:
+        return None
+    try:
+        from google.genai import types
+        cfg: dict[str, Any] = dict(temperature=temperature, max_output_tokens=max_tokens,
+                                   tools=[types.Tool(google_search=types.GoogleSearch())],
+                                   http_options=types.HttpOptions(timeout=int(max(timeout, MIN_DEADLINE_S) * 1000)))
+        if system:
+            cfg["system_instruction"] = system
+        try:
+            resp = client.models.generate_content(model=model_name(), contents=prompt,
+                                                  config=_config(types, cfg, thinking=True))
+        except Exception as e:
+            if "INVALID_ARGUMENT" not in str(e):
+                raise
+            resp = client.models.generate_content(model=model_name(), contents=prompt,
+                                                  config=_config(types, cfg, thinking=False))
+        text = (resp.text or "").strip()
+        if not text:
+            return None
+        sources: list[dict] = []
+        seen: set[str] = set()
+        for cand in resp.candidates or []:
+            gm = getattr(cand, "grounding_metadata", None)
+            for ch in (getattr(gm, "grounding_chunks", None) or []):
+                web = getattr(ch, "web", None)
+                url = getattr(web, "uri", None)
+                if url and url not in seen:
+                    seen.add(url)
+                    sources.append({"title": getattr(web, "title", None) or url, "url": url})
+        return {"text": text, "sources": sources[:6]}
+    except Exception as e:
+        log.warning("Gemini grounded call failed (%s): %s", model_name(), e)
+        return None
+
+
+async def agenerate_grounded(prompt: str, **kw) -> Optional[dict]:
+    limit = kw.get("timeout") or max(_default_timeout(), 20.0)
+    try:
+        return await asyncio.wait_for(asyncio.to_thread(generate_grounded, prompt, **kw), timeout=limit + 2)
+    except asyncio.TimeoutError:
+        log.warning("Gemini grounded call timed out after %ss", limit)
+        return None
+
+
 def _parse_json(text: str) -> Optional[Any]:
     text = text.strip()
     text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)

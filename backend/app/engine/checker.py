@@ -11,19 +11,24 @@ import time
 from sqlmodel import select
 
 from .. import brain, schemas
-from ..config import WATCH_INTERVAL_SECONDS
+from ..config import REAL_SITE_INTERVAL_SECONDS, WATCH_INTERVAL_SECONDS
 from ..db import session_scope
 from ..events import emit
 from ..models import Change, Competitor, Item, OurMenuItem, Snapshot, utcnow
 from .detect import detect_changes
 from .extract import extract_items
-from .fetch import fetch_page
+from .fetch import fetch_page, is_local
 from .snapshots import content_hash
 
 log = logging.getLogger("signalgrid.engine")
 _locks: dict[str, asyncio.Lock] = {}
 _watcher_task: asyncio.Task | None = None
 CHECK_TIMEOUT = 20
+
+
+def _aware(dt):
+    from datetime import timezone
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
 def _lock(slug: str) -> asyncio.Lock:
@@ -107,7 +112,10 @@ async def _watch_loop() -> None:
     while True:
         try:
             with session_scope() as s:
-                slugs = [c.slug for c in s.exec(select(Competitor)).all() if c.kind == "web" and c.url]
+                now = utcnow()
+                slugs = [c.slug for c in s.exec(select(Competitor)).all() if c.kind == "web" and c.url and (
+                    is_local(c.url) or c.last_checked_at is None
+                    or (now - _aware(c.last_checked_at)).total_seconds() >= REAL_SITE_INTERVAL_SECONDS)]
             for slug in slugs:
                 try:
                     await _check_one(slug)

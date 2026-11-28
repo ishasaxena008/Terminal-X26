@@ -27,6 +27,18 @@ LLM_TIMEOUT_SECONDS=10
 
 Install with `make install`, then run `make dev`. The browser sends final Web Speech API transcript chunks to `POST /api/mentions` only while the visible Listening pill is on. The backend stores extracted names and research cards, never transcript text.
 
+## Using it with your own data
+
+The dashboard starts empty (`SEED_DEMO=false`). Type into the box on the right:
+
+- **Your prices:** “our latte is $4.75, cappuccino $4.50”. The grid compares every competitor against these.
+- **A competitor's website:** paste the link (their menu page works best). SignalGrid reads their prices now and rechecks every 30 minutes.
+- **Research:** “research Pilot Coffee”. Gemini searches Google and drops a card with what it found, with links.
+- **Anything else:** “who is undercutting me?”, “should I raise my latte price?”. Gemini answers from your tracked data plus a Google search, and lists its sources.
+- **The view:** “show me Daily Grind”, “go back”.
+
+With no working `GEMINI_API_KEY`, answers come from your tracked prices only. Set `SEED_DEMO=true` and run `make reset` to get the hackathon demo cafés back.
+
 ## Demo
 
 1. Start listening and say: “Apparently a new café called Pilot Coffee opened near Dundas Square.” Show the 🎧 mention card and then the research card; stop listening.

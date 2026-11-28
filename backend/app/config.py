@@ -27,6 +27,13 @@ DEMO_SITE_URL = env("DEMO_SITE_URL", "http://127.0.0.1:8200").rstrip("/")
 PUBLIC_BACKEND_URL = env("PUBLIC_BACKEND_URL", "")
 WATCH_INTERVAL_SECONDS = float(env("WATCH_INTERVAL_SECONDS", "10"))
 WATCHER_ENABLED = env_bool("WATCHER_ENABLED", True)
+# real (non-local) competitor sites are rechecked at most this often; the local demo sites every WATCH_INTERVAL
+REAL_SITE_INTERVAL_SECONDS = float(env("REAL_SITE_INTERVAL_SECONDS", "1800"))
+# true = fill an empty DB with the hackathon demo cafés (shared/fixtures); false = start empty, the owner types data in
+SEED_DEMO = env_bool("SEED_DEMO", False)
 OUR_LAT = float(env("OUR_LAT", "43.6577"))
 OUR_LNG = float(env("OUR_LNG", "-79.3788"))
 DB_PATH = Path(env("SIGNALGRID_DB", str(BACKEND / "data" / "signalgrid.db")))
+
+# the business SignalGrid works for (shown in the grid, prompts and drafted posts)
+OUR_NAME = env("OUR_NAME") or "Your café"

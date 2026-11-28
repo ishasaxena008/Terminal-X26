@@ -87,6 +87,8 @@ async function start() {
       if (get().mode === 'mock' && MOCK_SETTING !== '1') {
         toast('Backend is up: switched to live data', 'success')
         await goLive()
+      } else if (get().mode === 'live' && (!get().backendOnline || !get().loaded)) {
+        await goLive() // backend came up (or back): load everything now
       } else set({ backendOnline: true })
     } catch {
       if (get().mode === 'live') set({ backendOnline: false })

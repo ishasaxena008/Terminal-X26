@@ -83,7 +83,7 @@ export function applyEvent(evt: LiveEvent) {
     case 'approved':
       patchAction(evt.payload)
       set({ justApproved: evt.payload.id })
-      toast(`✅ Approved: ${evt.payload.label}`, 'success')
+      toast(`Approved: ${evt.payload.label}`, 'success')
       setTimeout(() => { if (get().justApproved === evt.payload.id) set({ justApproved: null }) }, 6000)
       break
     case 'mention_detected':
@@ -97,6 +97,8 @@ export function applyEvent(evt: LiveEvent) {
       set((s) => ({ research: [evt.payload, ...s.research.filter((r) => r.id !== evt.payload.id)] }))
       break
     case 'answer': {
+      // typed questions show in the insight feed; don't also pop a bubble for them
+      if (get().queries.some((q) => q.status === 'pending') && !get().askPending) break
       const pending = get().askPending
       const rings = pending?.rings?.length ? pending.rings : evt.payload.anchor ? [evt.payload.anchor] : []
       set({ askPending: null, answer: { ...evt.payload, id: answerId++, question: pending?.question, rings } })
@@ -110,7 +112,7 @@ export function applyEvent(evt: LiveEvent) {
       break
     case 'voice_command': {
       const { tool, text } = evt.payload
-      toast(`🎙 VoiceOS → ${tool}(${text ? `'${text}'` : ''})`, 'voice', 4500)
+      toast(text ? `Voice: “${text}”` : `Voice: ${tool}`, 'voice', 4500)
       if (tool === 'ask') startAsk(text)
       break
     }
@@ -125,7 +127,7 @@ export function applyEvent(evt: LiveEvent) {
       onStateReset()
       break
     case 'error':
-      toast(`⚠ ${evt.payload.where}: ${evt.payload.message}`, 'error', 6000)
+      toast(friendlyError(evt.payload.where, evt.payload.message), 'error', 6000)
       break
     default:
       break
@@ -145,3 +147,15 @@ export function startAsk(question?: string) {
 }
 
 export { highlightCell }
+
+/** Backend `error` events are for engineers ("scan:daily-grind: ..."); say it in plain words. */
+function friendlyError(where: string, message: string) {
+  const slug = where.startsWith('scan:') ? where.slice(5) : null
+  if (slug) {
+    const name = get().competitors.find((c) => c.slug === slug)?.name ?? slug
+    if (/no menu items/i.test(message)) return `Couldn't find prices on ${name}'s page.`
+    if (/timed out/i.test(message)) return `${name}'s website took too long to load.`
+    return `Couldn't check ${name}: ${message}`
+  }
+  return message
+}
