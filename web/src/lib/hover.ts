@@ -1,16 +1,57 @@
-// useHoverContext: wrap any element so hovering it tells the backend what "this" means.
+// useHoverContext: wrap any element so hovering or pointing at it captures its exact context.
 import { useCallback, useEffect, useRef } from 'react'
 import { get, set } from '@/state/store'
 import { api } from './api'
 import type { HoverContext } from './types'
 
-const DEBOUNCE_MS = 150
+const registry = new Map<string, HoverContext>()
+let pointerX = -1
+let pointerY = -1
+let listening = false
 
-function commit(ctx: HoverContext) {
+function ensurePointerListener() {
+  if (listening || typeof window === 'undefined') return
+  listening = true
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      pointerX = e.clientX
+      pointerY = e.clientY
+    },
+    { passive: true },
+  )
+}
+
+function commit(ctx: HoverContext | null) {
   const { hover } = get()
-  if (hover?.element_id === ctx.element_id) return
+  if (ctx === null) {
+    if (hover !== null) set({ prevHover: hover, hover: null })
+    return
+  }
+  registry.set(ctx.element_id, ctx)
+  if (hover?.element_id === ctx.element_id && hover.value === ctx.value && hover.label === ctx.label) return
   set({ prevHover: hover, hover: ctx })
   api.context(ctx).catch(() => {})
+}
+
+/** Reads the exact DOM element under the current mouse coordinates right now.
+ *  Called when the user holds Space so point-and-ask never uses a stale or debounced target. */
+export function capturePointerHover(): HoverContext | null {
+  ensurePointerListener()
+  if (pointerX >= 0 && pointerY >= 0 && typeof document !== 'undefined') {
+    const hit = document.elementFromPoint(pointerX, pointerY)
+    const target = hit?.closest<HTMLElement>('[data-hover-id]')
+    const id = target?.getAttribute('data-hover-id')
+    if (id && registry.has(id)) {
+      const ctx = registry.get(id)!
+      commit(ctx)
+      return ctx
+    }
+    // Cursor is over empty/non-data space: do not accidentally reuse an old element.
+    commit(null)
+    return null
+  }
+  return get().hover
 }
 
 /**
@@ -19,23 +60,35 @@ function commit(ctx: HoverContext) {
  *   return <td {...hover}>…</td>
  *
  * Spread the returned props on the element. It also sets `data-hover-id`, which point-and-ask
- * uses to draw rings and anchor answer bubbles.
+ * uses to capture the exact target under the pointer, draw rings, and anchor answer bubbles.
  */
 export function useHoverContext(ctx: HoverContext) {
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const latest = useRef(ctx)
   latest.current = ctx
 
-  useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => {
+    ensurePointerListener()
+    registry.set(ctx.element_id, ctx)
+    return () => {
+      if (registry.get(ctx.element_id) === latest.current) registry.delete(ctx.element_id)
+    }
+  }, [ctx])
 
   const onMouseEnter = useCallback(() => {
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => commit(latest.current), DEBOUNCE_MS)
+    commit(latest.current)
   }, [])
-  const onMouseLeave = useCallback(() => clearTimeout(timer.current), [])
+  const onMouseLeave = useCallback(() => {
+    const cur = get().hover
+    if (cur?.element_id === latest.current.element_id) {
+      set({ prevHover: cur, hover: null })
+    }
+  }, [])
 
   return { onMouseEnter, onMouseLeave, 'data-hover-id': ctx.element_id }
 }
 
-/** Non-hook variant for charts (e.g. Person 6's timeline points rendered in a loop). */
-export function postHover(ctx: HoverContext) { commit(ctx) }
+/** Non-hook variant for charts (e.g. timeline points rendered in a loop). */
+export function postHover(ctx: HoverContext) {
+  ensurePointerListener()
+  commit(ctx)
+}

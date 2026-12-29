@@ -1,16 +1,19 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowDown, ArrowUp, Phone, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Mail, Phone, Plus, X } from 'lucide-react'
 import { memo } from 'react'
 import { money, pct } from '@/lib/format'
 import { useHoverContext } from '@/lib/hover'
 import type { GridCell, GridColumn } from '@/lib/types'
 import { cx, Panel, Skeleton } from '@/lib/ui'
-import { cellKey, set, useStore } from '@/state/store'
+import { cellKey, openEmailForCompetitor, set, toast, useStore } from '@/state/store'
+
+function showCallNotice(name: string) {
+  toast(`Calling isn't connected in this model—this is the button for calling ${name} to request their missing prices.`, 'info', 5500)
+}
 
 const RECENT_MS = 10 * 60_000
 
-const Cell = memo(function Cell({ cell, col }: { cell: GridCell | undefined; col: GridColumn }) {
-  const product = cell?.product ?? ''
+const Cell = memo(function Cell({ cell, col, product }: { cell: GridCell | undefined; col: GridColumn; product: string }) {
   const key = cellKey(col.slug, product)
   const elementId = `cell:${col.slug}:${product}`
   const flashing = useStore((s) => (s.flashing[key] ?? 0) > Date.now())
@@ -18,11 +21,39 @@ const Cell = memo(function Cell({ cell, col }: { cell: GridCell | undefined; col
   const hover = useHoverContext({
     element_id: elementId, kind: 'price_cell', competitor: col.is_us ? 'us' : col.slug, product,
     value: cell?.price ?? undefined, date: cell?.changed_at ?? undefined,
-    label: `${col.name} ${product.toLowerCase()} ${money(cell?.price)}${cell?.prev_price != null ? ` (was ${money(cell.prev_price)})` : ''}`,
+    label: cell?.price != null
+      ? `${col.name} ${product.toLowerCase()} ${money(cell.price)}${cell.prev_price != null ? ` (was ${money(cell.prev_price)})` : ''}`
+      : `${col.name} ${product.toLowerCase()} (data unavailable)`,
   })
 
   if (!cell || cell.price == null) {
-    return <td {...hover} data-cell={key} className={cx('border-b border-line px-3 py-2 text-right text-ink-3/60', col.is_us && 'bg-panel-2')}>–</td>
+    return (
+      <td {...hover} data-cell={key} className={cx('border-b border-line px-2 py-1 text-right text-ink-3/70', col.is_us && 'bg-panel-2')}>
+        {col.is_us ? '–' : (
+          <div className="inline-flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+            <span className="mr-1 text-[0.76rem] text-ink-3/70">–</span>
+            <button
+              type="button"
+              onClick={() => showCallNotice(col.name)}
+              title={`Call ${col.name} for ${product} price`}
+              aria-label={`Call ${col.name} for ${product} price`}
+              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-line bg-panel text-ink-2 transition-colors hover:border-[#1F4E79] hover:text-[#1F4E79]"
+            >
+              <Phone size={12} strokeWidth={1.85} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => openEmailForCompetitor(col.slug, col.name, product)}
+              title={`Email ${col.name} for ${product} price`}
+              aria-label={`Email ${col.name} for ${product} price`}
+              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-line bg-panel text-ink-2 transition-colors hover:border-[#1F4E79] hover:text-[#1F4E79]"
+            >
+              <Mail size={12} strokeWidth={1.85} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </td>
+    )
   }
   const recent = !!cell.changed_at && Date.now() - new Date(cell.changed_at).getTime() < RECENT_MS
   const changed = cell.prev_price != null && cell.prev_price !== cell.price && (recent || flashing)
@@ -37,7 +68,6 @@ const Cell = memo(function Cell({ cell, col }: { cell: GridCell | undefined; col
           highlighted && 'highlight-ring',
         )}
       >
-        {cell.source === 'phone' && <Phone size={12} strokeWidth={1.75} className="text-ink-3" aria-label="Collected by phone" />}
         <span className="tnum flex items-center gap-1.5 text-[0.78rem]">
           {changed && <span className="text-ink-3 line-through">{money(cell.prev_price)}</span>}
           {!col.is_us && delta != null && Math.abs(delta) >= 0.5 && (
@@ -120,11 +150,20 @@ export function PriceGrid({ className }: { className?: string }) {
       actions={
         <>
           {!empty && (
-            <span className="hidden items-center gap-3 text-[0.78rem] text-ink-3 md:flex">
-              <span><span className="font-medium text-green">Green</span> is the cheapest</span>
-              <span><span className="text-danger">−5%</span> is how far below you</span>
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.76rem] text-ink-3">
+              <span><span className="font-medium text-green">Green</span> = cheapest</span>
+              <span><span className="font-medium text-danger">−%</span> = below you</span>
+              <span className="hidden sm:inline">Click a row to chart</span>
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => set({ addCompetitorOpen: true })}
+            className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border border-line-2 bg-panel px-2.5 text-[0.78rem] font-medium text-[#1F4E79] transition-colors duration-150 hover:border-[#1F4E79] hover:bg-accent-soft"
+          >
+            <Plus size={13} strokeWidth={2.2} aria-hidden="true" />
+            Add competitor
+          </button>
           {(view.competitor || view.compare) && (
             <button
               onClick={() => set((s) => ({ viewHistory: [...s.viewHistory, s.view].slice(-20), view: { ...s.view, competitor: null, compare: null } }))}
@@ -150,22 +189,53 @@ export function PriceGrid({ className }: { className?: string }) {
           </thead>
           <tbody>
             {products.map((p) => (
-              <tr key={p} className={cx('transition-colors duration-150 hover:bg-panel-2/60', view.product === p && 'bg-accent-soft/40')}>
+              <tr
+                key={p}
+                onClick={() => set((s) => ({ view: { ...s.view, product: p } }))}
+                title={`Click to view ${p} price history`}
+                className={cx('cursor-pointer transition-colors duration-150 hover:bg-panel-2/70', view.product === p && 'bg-accent-soft/60')}
+              >
                 <td className="whitespace-nowrap border-b border-line px-4 py-0.5 text-[0.92rem] text-ink">
                   {p}
                   {sizeOf(p) && <span className="ml-1.5 text-[0.75rem] text-ink-3">{sizeOf(p)} oz</span>}
                 </td>
-                {shown.map((c) => <Cell key={c.slug} col={c} cell={byKey.get(cellKey(c.slug, p))} />)}
+                {shown.map((c) => <Cell key={c.slug} col={c} product={p} cell={byKey.get(cellKey(c.slug, p))} />)}
               </tr>
             ))}
           </tbody>
         </table>
       )}
       {!empty && unpriced.length > 0 && (
-        <p className="px-4 py-3 text-[0.82rem] leading-relaxed text-ink-3">
-          No prices published online for {unpriced.map((c) => c.name).join(', ')}.
-          {' '}Paste a menu link in the box on the right to add one.
-        </p>
+        <div className="border-t border-line bg-panel-2/40 px-4 py-3">
+          <p className="mb-2 text-[0.8rem] font-medium text-ink-2">
+            Data unavailable online — reach out to ask for prices:
+          </p>
+          <ul className="space-y-1.5">
+            {unpriced.map((c) => (
+              <li key={c.slug} className="flex flex-wrap items-center justify-between gap-2 text-[0.84rem]">
+                <span className="font-medium text-ink">{c.name}</span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => showCallNotice(c.name)}
+                    className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-line-2 bg-panel px-2.5 text-[0.78rem] font-medium text-ink transition-colors hover:border-[#1F4E79] hover:text-[#1F4E79]"
+                  >
+                    <Phone size={12} strokeWidth={1.85} aria-hidden="true" />
+                    Call
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEmailForCompetitor(c.slug, c.name)}
+                    className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-line-2 bg-panel px-2.5 text-[0.78rem] font-medium text-ink transition-colors hover:border-[#1F4E79] hover:text-[#1F4E79]"
+                  >
+                    <Mail size={12} strokeWidth={1.85} aria-hidden="true" />
+                    Email
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </Panel>
   )

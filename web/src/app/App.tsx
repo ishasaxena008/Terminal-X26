@@ -17,6 +17,9 @@ import { TopBar } from './TopBar'
 import { useTab } from './tabs'
 import { CompetitorsPage } from '@/features/competitors/CompetitorsPage'
 import { ResearchPage } from '@/features/competitors/ResearchPage'
+import { AddBusinessDialog } from '@/features/competitors/AddBusinessDialog'
+import { AddCompetitorDialog } from '@/features/competitors/AddCompetitorDialog'
+import { AboutPage } from '@/features/about/AboutPage'
 
 const layout = { duration: 0.3, ease: [0.2, 0, 0, 1] as const }
 
@@ -24,36 +27,39 @@ export default function App() {
   useLiveConnection()
   const fullscreen = useStore((s) => s.view.fullscreen)
   const hasData = useStore((s) => (s.grid?.products.length ?? 0) > 0)
-  const needsSetup = useStore((s) => s.loaded && s.mode === 'live' && (!s.business || s.setupOpen))
+  const needsSetup = useStore((s) => s.loaded && (s.setupOpen || (s.mode === 'live' && !s.business)))
   const tab = useTab((s) => s.tab)
+  const isAbout = tab === 'about' && !needsSetup
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex h-screen flex-col overflow-hidden">
+      <div className={isAbout ? 'flex min-h-screen flex-col bg-bg' : 'flex h-screen flex-col overflow-hidden bg-bg'}>
         <TopBar />
-        <OfflineBanner />
-        {needsSetup ? <Setup /> : tab === 'competitors' ? <CompetitorsPage /> : tab === 'research' ? <ResearchPage /> : (
-        <LayoutGroup>
-          <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(360px,34%)] gap-3 p-3 2xl:grid-cols-[minmax(0,1fr)_minmax(420px,30%)]">
-            <div className="flex min-h-0 flex-col gap-3">
-              <ThreatStrip />
-              {fullscreen !== 'timeline' && (
-                <motion.div layout="position" transition={layout} className="flex min-h-0 flex-[1.5] flex-col">
-                  <PriceGrid className="flex-1" />
-                </motion.div>
-              )}
-              {fullscreen !== 'grid' && hasData && (
-                <motion.div layout="position" transition={layout} className="flex min-h-[220px] flex-1 flex-col">
-                  <Timeline className="flex-1" />
-                </motion.div>
-              )}
-            </div>
-            <InsightPanel className="min-h-0" />
-          </main>
-        </LayoutGroup>
+        {!isAbout && <OfflineBanner />}
+        {needsSetup ? <Setup /> : tab === 'about' ? <AboutPage /> : tab === 'competitors' ? <CompetitorsPage /> : tab === 'research' ? <ResearchPage /> : (
+          <LayoutGroup>
+            <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(360px,34%)] gap-3 p-3 2xl:grid-cols-[minmax(0,1fr)_minmax(420px,30%)]">
+              <div className="flex min-h-0 flex-col gap-3">
+                <ThreatStrip />
+                {fullscreen !== 'timeline' && (
+                  <motion.div layout="position" transition={layout} className="flex min-h-0 flex-[1.5] flex-col">
+                    <PriceGrid className="flex-1" />
+                  </motion.div>
+                )}
+                {fullscreen !== 'grid' && hasData && (
+                  <motion.div layout="position" transition={layout} className="flex min-h-[220px] flex-1 flex-col">
+                    <Timeline className="flex-1" />
+                  </motion.div>
+                )}
+              </div>
+              <InsightPanel className="min-h-0" />
+            </main>
+          </LayoutGroup>
         )}
-        <AskLayer />
-        <PushToAsk />
+        {!isAbout && <AskLayer />}
+        {!isAbout && <PushToAsk />}
+        <AddBusinessDialog />
+        <AddCompetitorDialog />
         <EmailDialog />
         <EmailSettings />
         <Toaster />

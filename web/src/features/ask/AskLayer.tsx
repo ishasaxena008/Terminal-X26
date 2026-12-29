@@ -40,9 +40,12 @@ const BUBBLE_W = 380
  * Works for any element that used useHoverContext (it finds them by data-hover-id).
  */
 export function AskLayer() {
+  const askTarget = useStore((s) => s.askTarget)
   const askPending = useStore((s) => s.askPending)
   const answer = useStore((s) => s.answer)
-  const ringIds = askPending?.rings ?? answer?.rings ?? []
+  const ringIds = askTarget
+    ? [askTarget.element_id]
+    : askPending?.rings ?? answer?.rings ?? []
   const anchorId = answer?.anchor ?? answer?.rings[0] ?? null
   const rects = useRects(ringIds)
   const [anchor] = useRects(anchorId ? [anchorId] : [])
@@ -79,11 +82,16 @@ export function AskLayer() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.15, ease: 'easeOut' }}
+            transition={{ duration: 0.12, ease: 'easeOut' }}
             className="ask-ring absolute"
             style={{ top: r.top - 3, left: r.left - 3, width: r.width + 6, height: r.height + 6 }}
           >
-            {askPending && i === 0 && (
+            {askTarget && i === 0 && (
+              <span className="absolute -top-7 left-0 flex items-center gap-1.5 whitespace-nowrap rounded-md bg-[#1F4E79] px-2 py-0.5 text-xs font-medium text-white shadow-sm">
+                Captured
+              </span>
+            )}
+            {!askTarget && askPending && i === 0 && (
               <span className="absolute -top-7 left-0 flex items-center gap-1.5 whitespace-nowrap rounded-md bg-ink px-2 py-0.5 text-xs font-medium text-white">
                 <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-white" /> Looking into it…
               </span>

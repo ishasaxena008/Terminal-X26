@@ -98,5 +98,17 @@ export function ThreatStrip() {
     return <p className="text-sm text-ink-3">Threat scores appear after the first check of each competitor.</p>
   }
   const sorted = [...threats].sort((a, b) => b.score - a.score)
-  return <div className="flex gap-2.5 overflow-x-auto pb-0.5">{sorted.map((t) => <ThreatCard key={t.slug} t={t} />)}</div>
+  return (
+    <section aria-label="Competitor threat scores" className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 px-0.5">
+        <span className="text-[0.8rem] font-semibold text-ink-2">Competitors by threat</span>
+        <span className="text-[0.76rem] text-ink-3">
+          Score 0–100 (distance, price gap & recent cuts) · Click a card to filter
+        </span>
+      </div>
+      <div className="flex gap-2.5 overflow-x-auto pb-0.5">
+        {sorted.map((t) => <ThreatCard key={t.slug} t={t} />)}
+      </div>
+    </section>
+  )
 }

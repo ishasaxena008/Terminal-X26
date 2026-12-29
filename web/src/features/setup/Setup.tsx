@@ -47,10 +47,11 @@ export function SetupProgress({ compact = false }: { compact?: boolean }) {
   )
 }
 
-/** First run: the owner gives their website (or name + address); Watchdog finds who's around them. */
+/** First run / Change business: the owner gives their website (or name + address); Watchdog finds who's around them. */
 export function Setup() {
   const setup = useStore((s) => s.setup)
   const online = useStore((s) => s.backendOnline)
+  const mode = useStore((s) => s.mode)
   const biz = useStore((s) => s.business)
   const editing = useStore((s) => s.setupOpen)
   // start from what was used last time, so going back means editing, not retyping
@@ -60,6 +61,7 @@ export function Setup() {
   const [name, setName] = useState(prev?.website ? '' : prev?.name ?? '')
   const [address, setAddress] = useState(prev?.website ? '' : prev?.address ?? '')
   const busy = setup.running
+  const canRun = online || mode === 'mock'
   const started = useRef(false)
 
   // a new setup finished: back to the dashboard
@@ -83,11 +85,11 @@ export function Setup() {
     })
   }
 
-  const field = 'h-11 w-full rounded-lg border border-line-2 bg-panel px-3.5 text-[0.98rem] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-ink-3 focus:border-accent focus:shadow-[0_0_0_3px_rgb(45_73_193/0.12)] disabled:opacity-60'
+  const field = 'h-11 w-full rounded-lg border border-line-2 bg-panel px-3.5 text-[0.98rem] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-ink-3 focus:border-accent focus:shadow-[0_0_0_3px_rgb(31_78_121/0.12)] disabled:opacity-60'
 
   return (
-    <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto px-6 py-[10vh]">
-      <div className="w-full max-w-[34rem]">
+    <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto px-6 py-[8vh]">
+      <div className="w-full max-w-[36rem]">
         {biz && editing && !busy && (
           <button
             onClick={() => set({ setupOpen: false })}
@@ -96,13 +98,11 @@ export function Setup() {
             <ArrowLeft size={16} strokeWidth={1.75} aria-hidden /> Back to {biz.name}
           </button>
         )}
-        <motion.h1 {...stagger(0)} className="text-[1.9rem] font-semibold leading-tight tracking-[-0.02em] text-ink">
-          {editing ? 'Change your business' : 'See who you’re up against.'}
+        <motion.h1 {...stagger(0)} className="font-[family-name:var(--font-display)] text-[2rem] font-bold leading-tight tracking-[-0.025em] text-ink">
+          {editing ? 'Set up your business' : 'See who you’re up against.'}
         </motion.h1>
-        <motion.p {...stagger(1)} className="mt-2 text-[1.02rem] leading-relaxed text-ink-2">
-          {editing
-            ? 'Enter a different website or address. Watchdog starts fresh for it: new neighbours, new prices.'
-            : 'Enter your business’s website. Watchdog reads your menu, finds the businesses like yours around you, and keeps an eye on their prices.'}
+        <motion.p {...stagger(1)} className="mt-2 text-[1rem] leading-relaxed text-ink-2">
+          Enter your website—or your business name and street address. Watchdog looks up nearby businesses like yours via OpenStreetMap and lines them up on one grid.
         </motion.p>
 
         <motion.form {...stagger(2)} onSubmit={start} className="mt-7 space-y-3">
@@ -137,25 +137,34 @@ export function Setup() {
             </button>
           )}
 
-          <div className="mt-2 flex items-center gap-2">
-          <button
-            type="submit"
-            disabled={busy || !online}
-            className="flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-ink px-5 text-[0.98rem] font-medium text-white transition-[background-color,scale] duration-150 ease-out hover:bg-ink/85 disabled:cursor-not-allowed disabled:opacity-50 motion-safe:enabled:active:scale-[0.96]"
-          >
-            {busy ? <LoaderCircle size={17} strokeWidth={2} className="animate-spin" aria-hidden /> : null}
-            {busy ? 'Looking around…' : 'Find my competitors'}
-            {!busy && <ArrowRight size={17} strokeWidth={2} aria-hidden />}
-          </button>
-          {busy && (
+          <div className="mt-2 flex flex-wrap items-center gap-2.5 pt-1">
             <button
-              type="button"
-              onClick={stop}
-              className="flex h-11 cursor-pointer items-center gap-2 rounded-lg px-4 text-[0.95rem] text-ink-2 transition-[background-color,color,scale] duration-150 ease-out hover:bg-ink/5 hover:text-ink motion-safe:active:scale-[0.96]"
+              type="submit"
+              disabled={busy || !canRun}
+              className="flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#1F4E79] px-5 text-[0.95rem] font-medium text-[#FFFDF2] transition-[background-color,transform] duration-150 ease-out hover:bg-[#173D60] disabled:cursor-not-allowed disabled:opacity-50 motion-safe:enabled:active:scale-[0.97]"
             >
-              <Square size={13} strokeWidth={2.25} aria-hidden /> Stop and edit
+              {busy ? <LoaderCircle size={17} strokeWidth={2} className="animate-spin" aria-hidden /> : null}
+              {busy ? 'Looking around…' : 'Find my competitors'}
+              {!busy && <ArrowRight size={17} strokeWidth={2} aria-hidden />}
             </button>
-          )}
+            {busy && (
+              <button
+                type="button"
+                onClick={stop}
+                className="flex h-11 cursor-pointer items-center gap-2 rounded-lg px-4 text-[0.92rem] text-ink-2 transition-[background-color,color] duration-150 hover:bg-ink/5 hover:text-ink"
+              >
+                <Square size={13} strokeWidth={2.25} aria-hidden /> Stop and edit
+              </button>
+            )}
+            {!busy && biz && (
+              <button
+                type="button"
+                onClick={() => set({ setupOpen: false })}
+                className="h-11 cursor-pointer rounded-lg px-3 text-[0.9rem] font-medium text-ink-2 hover:bg-ink/5 hover:text-ink"
+              >
+                Keep current data
+              </button>
+            )}
           </div>
         </motion.form>
 
@@ -166,9 +175,8 @@ export function Setup() {
           </motion.div>
         )}
 
-        <motion.p {...stagger(3)} className="mt-10 text-[0.8rem] leading-relaxed text-ink-3">
-          Nearby businesses come from OpenStreetMap. Prices come from their public websites
-          {' '}and, with a Gemini key, a Google search. Nothing is made up: if a price isn’t published, it stays blank.
+        <motion.p {...stagger(3)} className="mt-10 text-[0.82rem] leading-relaxed text-ink-3">
+          Nearby businesses are found via OpenStreetMap (Nominatim, Photon, and Overpass). In this browser preview, competitor prices start with editable estimates—connect the Python backend with a Gemini key for automated website scraping and email drafts.
         </motion.p>
       </div>
     </div>

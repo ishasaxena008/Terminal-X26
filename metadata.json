@@ -1,0 +1,7 @@
+{
+  "name": "Watchdog",
+  "description": "Competitive price intelligence dashboard that watches local competitors, explains price changes, and lets you ask questions about your market.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}

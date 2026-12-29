@@ -1,115 +1,180 @@
-import { ArrowLeft, Mail, Volume2, VolumeX } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { timeAgo } from '@/lib/format'
-import { setMuted } from '@/lib/speech'
+import { AnimatePresence, motion } from 'framer-motion'
+import { ChevronDown, Plus } from 'lucide-react'
+import { useState } from 'react'
 import { cx } from '@/lib/ui'
+import { WatchdogMark } from '@/lib/ui/WatchdogMark'
 import { goHome, set, useStore } from '@/state/store'
-import { ListenButton } from '@/features/insights/ListenButton'
 import { openTab, type Tab, useTab } from './tabs'
 
-function Mark() {
-  return <span aria-hidden className="h-3 w-3 rotate-45 rounded-[3px] bg-[#7FE5B6] ring-1 ring-[#4FC995]" />
-}
+const ABOUT_SECTIONS = [
+  { id: 'mission', label: 'Mission' },
+  { id: 'how-it-works', label: 'How it works' },
+  { id: 'faq', label: 'FAQ' },
+  { id: 'team', label: 'The team' },
+]
 
-const TABS: { id: Tab; label: string }[] = [
+const NAV_TABS: { id: Tab; label: string }[] = [
+  { id: 'about', label: 'About' },
   { id: 'overview', label: 'Overview' },
   { id: 'competitors', label: 'Competitors' },
   { id: 'research', label: 'Research' },
 ]
 
+/** Single persistent navigation bar shared identically across every page of Watchdog. */
 export function TopBar() {
-  const competitors = useStore((s) => s.competitors)
-  const last = useStore((s) => s.last_scan_at)
-  const scanning = useStore((s) => Object.values(s.scanning).some(Boolean))
-  const muted = useStore((s) => s.muted)
-  const mode = useStore((s) => s.mode)
-  const online = useStore((s) => s.backendOnline)
-  const biz = useStore((s) => s.business)
-  const emailFrom = useStore((s) => s.emailFrom)
   const tab = useTab((s) => s.tab)
+  const setupOpen = useStore((s) => s.setupOpen)
   const researchCount = useStore((s) => s.research.length)
-  const [, tick] = useState(0)
-  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 15000); return () => clearInterval(t) }, [])
+  const [aboutMenuOpen, setAboutMenuOpen] = useState(false)
 
-  const n = competitors.length
-  const status = !online && mode !== 'mock'
-    ? 'Not connected'
-    : scanning
-      ? 'Checking competitor sites…'
-      : n === 0
-        ? 'No competitors tracked yet'
-        : `Watching ${n} competitor${n === 1 ? '' : 's'} · checked ${timeAgo(last)}`
+  const handleNavClick = (id: Tab) => {
+    setAboutMenuOpen(false)
+    if (id === 'about') {
+      set({ setupOpen: false })
+      openTab('about')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+    if (id === 'overview') {
+      goHome()
+    } else {
+      set({ setupOpen: false })
+    }
+    openTab(id)
+  }
+
+  const jumpToAboutSection = (sectionId: string) => {
+    setAboutMenuOpen(false)
+    set({ setupOpen: false })
+    const alreadyAbout = tab === 'about' && !setupOpen
+    openTab('about')
+    const scrollNow = () => {
+      const el = document.getElementById(sectionId)
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+    if (alreadyAbout) scrollNow()
+    else window.setTimeout(scrollNow, 60)
+  }
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-4 border-b border-line bg-bg px-5">
-      <button
-        onClick={() => { goHome(); openTab('overview') }}
-        title="Home"
-        className="-ml-1.5 flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1 text-ink transition-colors duration-150 hover:bg-ink/5"
-      >
-        <Mark />
-        <span className="font-[family-name:var(--font-display)] text-[1.6rem] font-extrabold leading-none tracking-[-0.03em] text-[#1F4E79]">Watchdog</span>
-        {biz && <span className="max-w-[16rem] truncate text-[1.05rem] text-ink-3">/ {biz.name}</span>}
-      </button>
-      {biz && (
-        <nav className="flex h-full items-stretch gap-1" aria-label="Pages">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => { if (t.id === 'overview') goHome(); openTab(t.id) }}
-              aria-current={tab === t.id ? 'page' : undefined}
-              className={cx(
-                'flex cursor-pointer items-center gap-1.5 border-b-2 px-3 text-[0.95rem] transition-colors duration-150',
-                tab === t.id ? 'border-[#1F4E79] font-semibold text-[#1F4E79]' : 'border-transparent text-ink-2 hover:text-ink',
-              )}
-            >
-              {t.label}
-              {t.id === 'research' && researchCount > 0 && (
-                <span className="tnum rounded-full bg-[#1F4E79] px-1.5 text-[0.7rem] font-semibold leading-[1.15rem] text-white">{researchCount}</span>
-              )}
-            </button>
-          ))}
+    <header className="sticky top-0 z-30 h-14 shrink-0 border-b border-line bg-bg/95 backdrop-blur-sm">
+      <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between gap-4 px-4 sm:gap-8 sm:px-6">
+        {/* Zone 1: Consistent brand mark */}
+        <button
+          type="button"
+          onClick={() => handleNavClick('about')}
+          className="flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg py-1 text-ink transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <WatchdogMark size={24} />
+          <span className="font-[family-name:var(--font-display)] text-[1.3rem] font-extrabold leading-none tracking-[-0.03em] text-[#1F4E79]">
+            Watchdog
+          </span>
+        </button>
+
+        {/* Zone 2: Simple, identical navigation options; About reveals section links on hover */}
+        <nav
+          aria-label="Primary navigation"
+          className="flex h-full items-stretch gap-1 sm:gap-3"
+        >
+          {NAV_TABS.map((item) => {
+            const active = !setupOpen && tab === item.id
+            if (item.id === 'about') {
+              return (
+                <div
+                  key={item.id}
+                  className="relative flex h-full items-stretch"
+                  onMouseEnter={() => setAboutMenuOpen(true)}
+                  onMouseLeave={() => setAboutMenuOpen(false)}
+                  onFocus={() => setAboutMenuOpen(true)}
+                  onBlur={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setAboutMenuOpen(false)
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('about')}
+                    aria-current={active ? 'page' : undefined}
+                    aria-haspopup="menu"
+                    aria-expanded={aboutMenuOpen}
+                    className={cx(
+                      'flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap border-b-2 px-2.5 text-[0.9rem] transition-colors duration-150 sm:px-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
+                      active
+                        ? 'border-[#1F4E79] font-semibold text-[#1F4E79]'
+                        : 'border-transparent text-ink-2 hover:text-ink',
+                    )}
+                  >
+                    <span>About</span>
+                    <ChevronDown
+                      size={13}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                      className={cx('transition-transform duration-150', aboutMenuOpen && 'rotate-180')}
+                    />
+                  </button>
+
+                  <AnimatePresence>
+                    {aboutMenuOpen && (
+                      <motion.div
+                        role="menu"
+                        aria-label="About sections"
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 2 }}
+                        transition={{ duration: 0.14, ease: 'easeOut' }}
+                        className="absolute left-0 top-full z-40 mt-0 min-w-[11rem] overflow-hidden rounded-b-xl border border-t-0 border-line bg-panel py-1.5 shadow-[var(--shadow-pop)]"
+                      >
+                        {ABOUT_SECTIONS.map((sec) => (
+                          <button
+                            key={sec.id}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => jumpToAboutSection(sec.id)}
+                            className="flex w-full cursor-pointer items-center px-4 py-2 text-left text-[0.86rem] text-ink-2 transition-colors duration-150 hover:bg-panel-2 hover:text-[#1F4E79] focus-visible:bg-panel-2 focus-visible:text-[#1F4E79] focus-visible:outline-none"
+                          >
+                            {sec.label}
+                          </button>
+                        ))}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )
+            }
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNavClick(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={cx(
+                  'flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 text-[0.9rem] transition-colors duration-150 sm:px-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
+                  active
+                    ? 'border-[#1F4E79] font-semibold text-[#1F4E79]'
+                    : 'border-transparent text-ink-2 hover:text-ink',
+                )}
+              >
+                {item.label}
+                {item.id === 'research' && researchCount > 0 && (
+                  <span className="tnum font-mono text-[0.75rem] text-ink-3">({researchCount})</span>
+                )}
+              </button>
+            )
+          })}
         </nav>
-      )}
-      <div className="flex items-center gap-2 text-sm text-ink-2">
-        <span
-          aria-hidden
-          className={cx('h-1.5 w-1.5 rounded-full', !online && mode !== 'mock' ? 'bg-danger' : scanning ? 'animate-pulse-dot bg-accent' : 'bg-green')}
-        />
-        {status}
-      </div>
-      <div className="ml-auto flex items-center gap-1.5">
-        {biz && (
+
+        {/* Zone 3: Single consistent primary action */}
+        <div className="flex shrink-0 items-center">
           <button
-            onClick={() => set({ setupOpen: true })}
-            title={`Change the website or address${biz.website ? ` (now ${biz.website})` : ''}`}
-            className="hidden h-9 max-w-[20rem] cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm text-ink-2 transition-colors duration-150 hover:bg-ink/5 hover:text-ink lg:flex"
+            type="button"
+            onClick={() => set({ addBusinessOpen: true })}
+            className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1F4E79] px-3.5 text-[0.86rem] font-medium text-[#FFFDF2] transition-[background-color,transform] duration-150 hover:bg-[#173D60] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.98]"
           >
-            <ArrowLeft size={15} strokeWidth={1.75} aria-hidden className="shrink-0" />
-            <span className="truncate">{biz.website?.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') ?? biz.address ?? 'Change'}</span>
-            <span className="shrink-0 text-ink-3">· Change</span>
+            <Plus size={15} strokeWidth={2.2} aria-hidden="true" />
+            <span className="hidden sm:inline">Add business</span>
+            <span className="sm:hidden">Add</span>
           </button>
-        )}
-        {mode === 'mock' && <span className="rounded-md bg-amber-soft px-2 py-0.5 text-xs font-medium text-amber">Sample data</span>}
-        <button
-          onClick={() => set({ settingsOpen: true })}
-          title={emailFrom ? `Price requests are sent from ${emailFrom}` : 'Set up the email account price requests are sent from'}
-          className="flex h-9 max-w-[16rem] cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm text-ink-2 transition-colors duration-150 hover:bg-ink/5 hover:text-ink"
-        >
-          <Mail size={16} strokeWidth={1.75} aria-hidden className="shrink-0" />
-          <span className="truncate">{emailFrom ?? 'Email'}</span>
-          {!emailFrom && <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber" />}
-        </button>
-        <ListenButton />
-        <button
-          onClick={() => setMuted(!muted)}
-          aria-pressed={!muted}
-          title={muted ? 'Read updates aloud' : 'Stop reading updates aloud'}
-          className="flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm text-ink-2 transition-colors duration-150 hover:bg-ink/5 hover:text-ink"
-        >
-          {muted ? <VolumeX size={16} strokeWidth={1.75} aria-hidden /> : <Volume2 size={16} strokeWidth={1.75} aria-hidden />}
-          {muted ? 'Muted' : 'Speak'}
-        </button>
+        </div>
       </div>
     </header>
   )

@@ -1,5 +1,6 @@
 // Competitors page: why ONE competitor is a threat, and what they've been doing.
 // Deliberately shows what Overview doesn't: the score breakdown, their history, only what changed.
+import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTab, openTab } from '@/app/tabs'
 import { api } from '@/lib/api'
@@ -7,7 +8,7 @@ import { distance, money, timeAgo } from '@/lib/format'
 import { useHoverContext } from '@/lib/hover'
 import type { ThreatBreakdown } from '@/lib/types'
 import { Badge, cx } from '@/lib/ui'
-import { useStore } from '@/state/store'
+import { set, useStore } from '@/state/store'
 
 const NO_CELLS: never[] = []
 const PLAIN: Record<string, string> = { distance: 'closeness', drops: 'recent price cuts', opening: 'a new café nearby', gap: 'lower prices', reviews: 'reviews' }
@@ -21,7 +22,7 @@ function Chips({ active }: { active: string }) {
   const all = useStore((s) => s.threats)
   const threats = useMemo(() => [...all].sort((a, b) => b.score - a.score), [all])
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {threats.map((t) => (
         <button
           key={t.slug}
@@ -35,6 +36,14 @@ function Chips({ active }: { active: string }) {
           <span className={cx('tnum ml-2 font-semibold', t.slug === active ? (t.score >= 40 ? 'text-[#FFB3B1]' : 'text-white') : t.score >= 40 ? 'text-danger' : 'text-ink')}>{t.score}</span>
         </button>
       ))}
+      <button
+        type="button"
+        onClick={() => set({ addCompetitorOpen: true })}
+        className="ml-auto inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-dashed border-line-2 bg-panel px-3.5 py-1.5 text-sm font-medium text-[#1F4E79] transition-colors duration-150 hover:border-[#1F4E79] hover:bg-accent-soft"
+      >
+        <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
+        Add competitor
+      </button>
     </div>
   )
 }
@@ -54,7 +63,7 @@ function WhyBox({ slug }: { slug: string }) {
   const lead = b ? [...b.factors].filter((f) => f.points > 0).sort((x, y) => y.points - x.points).slice(0, 2).map((f) => PLAIN[f.key] ?? f.label.toLowerCase()) : []
 
   return (
-    <section {...hover} className="rounded-2xl border-[1.5px] border-[#DED2FF] bg-[#F8F4FF] px-6 py-5">
+    <section {...hover} className="rounded-xl border border-line bg-panel-2 px-6 py-5">
       <div className="flex items-start gap-6">
         <div className="min-w-0">
           <h2 className="font-[family-name:var(--font-display)] text-[1.6rem] font-extrabold tracking-[-0.02em] text-[#152A32]">
@@ -66,7 +75,7 @@ function WhyBox({ slug }: { slug: string }) {
           </p>
         </div>
         <div className="ml-auto shrink-0 text-right">
-          <div className={cx('tnum font-[family-name:var(--font-display)] text-[3.6rem] font-extrabold leading-[0.9] tracking-[-0.03em]', score >= 40 ? 'text-danger' : 'text-[#152A32]')}>{score}</div>
+          <div className={cx('tnum font-[family-name:var(--font-display)] text-[3.4rem] font-extrabold leading-[0.9] tracking-[-0.03em]', score >= 40 ? 'text-danger' : 'text-[#152A32]')}>{score}</div>
           <div className="mt-1 text-[0.85rem] text-ink-3">
             out of 100{prev !== score ? `, ${score > prev ? 'up' : 'down'} from ${prev}` : ''}
           </div>
@@ -78,14 +87,14 @@ function WhyBox({ slug }: { slug: string }) {
       {b && (
         <div className="mt-4">
           {b.factors.map((f) => (
-            <div key={f.key} className="grid grid-cols-[13rem_minmax(0,1fr)_14rem_4rem] items-center gap-4 border-t border-[#E6DCFB] py-3">
+            <div key={f.key} className="grid grid-cols-[13rem_minmax(0,1fr)_14rem_4rem] items-center gap-4 border-t border-line py-3">
               <span className={cx('font-semibold', f.points > 0 ? 'text-[#152A32]' : 'text-ink-2')}>{f.label}</span>
               <span className={cx('text-[0.95rem]', f.points === 0 && 'text-ink-3')}>
                 {f.evidence}
                 {f.demo && <Badge tone="amber" className="ml-2 align-middle">sample data</Badge>}
               </span>
-              <span className="h-2.5 overflow-hidden rounded-full bg-[#E6DCFB]">
-                <span className="block h-full rounded-full bg-[#152A32]" style={{ width: `${Math.max(0, Math.min(100, (f.points / f.max) * 100))}%` }} />
+              <span className="h-2 overflow-hidden rounded-full bg-line">
+                <span className="block h-full rounded-full bg-[#1F4E79]" style={{ width: `${Math.max(0, Math.min(100, (f.points / f.max) * 100))}%` }} />
               </span>
               <span className="tnum text-right font-semibold">{f.points}<span className="font-normal text-ink-3"> / {f.max}</span></span>
             </div>
@@ -122,7 +131,19 @@ export function CompetitorsPage() {
     .flatMap((i) => i.actions.filter((a) => a.status === 'awaiting_approval' || a.status === 'approved'))
 
   if (!slug) {
-    return <main className="flex flex-1 items-center justify-center p-8 text-ink-3">Competitors show up here once Watchdog has checked them.</main>
+    return (
+      <main className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+        <p className="text-ink-3">Competitors show up here once Watchdog has checked them.</p>
+        <button
+          type="button"
+          onClick={() => set({ addCompetitorOpen: true })}
+          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[#1F4E79] px-4 text-sm font-medium text-[#FFFDF2] transition-colors hover:bg-[#173D60]"
+        >
+          <Plus size={15} strokeWidth={2.2} aria-hidden="true" />
+          Add competitor manually
+        </button>
+      </main>
+    )
   }
 
   return (

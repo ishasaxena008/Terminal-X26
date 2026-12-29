@@ -3,30 +3,30 @@
 /* Watchdog design tokens. Use as Tailwind classes: bg-bg, bg-panel, border-line, text-accent, ...
    Light, warm "paper" neutrals with one ink-blue accent. Status colors are muted, not neon. */
 @theme {
-  --color-bg: #FFF5CB;
-  --color-panel: #FFFCEE;
-  --color-panel-2: #FFF8DF;
-  --color-line: #EADCA6;
-  --color-line-2: #DCCB8C;
+  --color-bg: #FFFDF2;
+  --color-panel: #FFFFFF;
+  --color-panel-2: #FCF8E8;
+  --color-line: #EAE4CF;
+  --color-line-2: #DDD5B8;
   --color-ink: #152A32;
-  --color-ink-2: #46524F;
-  --color-ink-3: #6B7672;
+  --color-ink-2: #44514E;
+  --color-ink-3: #687470;
   --color-accent: #1F4E79;
-  --color-accent-soft: #F4EFFF;
-  --color-danger: #D8302D;
-  --color-danger-soft: #F4CDD4;
-  --color-amber: #8A4A14;
-  --color-amber-soft: #FCE2C6;
-  --color-green: #2C5E2E;
-  --color-green-soft: #E2EEDA;
+  --color-accent-soft: #EDF3F8;
+  --color-danger: #C53929;
+  --color-danger-soft: #FBE9E7;
+  --color-amber: #8A5216;
+  --color-amber-soft: #FCF2E3;
+  --color-green: #246A49;
+  --color-green-soft: #E8F4ED;
 
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Bricolage Grotesque", "IBM Plex Sans", ui-sans-serif, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
-  --shadow-card: 0 0 0 1px rgb(28 27 25 / 0.06), 0 1px 2px rgb(28 27 25 / 0.04), 0 2px 6px -2px rgb(28 27 25 / 0.05);
-  --shadow-raised: 0 0 0 1px rgb(28 27 25 / 0.06), 0 6px 16px -4px rgb(28 27 25 / 0.12), 0 2px 4px rgb(28 27 25 / 0.04);
-  --shadow-pop: 0 0 0 1px rgb(28 27 25 / 0.08), 0 16px 40px -8px rgb(28 27 25 / 0.22), 0 4px 10px rgb(28 27 25 / 0.06);
+  --shadow-card: 0 0 0 1px rgb(21 42 50 / 0.06), 0 1px 2px rgb(21 42 50 / 0.03);
+  --shadow-raised: 0 0 0 1px rgb(21 42 50 / 0.07), 0 4px 12px -4px rgb(21 42 50 / 0.08);
+  --shadow-pop: 0 0 0 1px rgb(21 42 50 / 0.08), 0 16px 36px -8px rgb(21 42 50 / 0.16);
 
   --ease-out-quint: cubic-bezier(0.2, 0, 0, 1);
 
@@ -75,7 +75,7 @@ body {
 
 ::selection { background: rgb(31 78 121 / 0.16); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: #E3D49A; border-radius: 6px; border: 2px solid var(--color-bg); }
+::-webkit-scrollbar-thumb { background: #DFD8C0; border-radius: 6px; border: 2px solid var(--color-bg); }
 ::-webkit-scrollbar-track { background: transparent; }
 
 @media (prefers-reduced-motion: reduce) {

@@ -60,9 +60,9 @@ export function AlertCard({ insight }: { insight: InsightOut }) {
       className={cx(
         'rounded-xl border p-3.5',
         change.severity === 'high'
-          ? 'border-[#E3A6B2] border-l-[5px] border-l-danger bg-danger-soft shadow-[0_8px_22px_-6px_rgb(216_48_45/0.22)]'
-          : 'border-transparent bg-panel shadow-[var(--shadow-card)]',
-        fresh && change.severity === 'high' && 'ring-2 ring-danger/20',
+          ? 'border-[#E6C2BC] bg-danger-soft/75 shadow-[var(--shadow-card)]'
+          : 'border-line bg-panel shadow-[var(--shadow-card)]',
+        fresh && change.severity === 'high' && 'ring-1 ring-danger/20',
       )}
     >
       <ChangeHeader change={change} />

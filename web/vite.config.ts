@@ -12,8 +12,9 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss()],
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     server: {
-      host: true,
-      port: 5173,
+      host: '0.0.0.0',
+      port: 3000,
+      allowedHosts: true,
       // allow importing ../shared/fixtures (Person 1) when it exists
       fs: { allow: ['..'] },
       proxy: {

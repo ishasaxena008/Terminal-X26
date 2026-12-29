@@ -51,7 +51,7 @@ export const api = {
 
   state: () => (isMock() ? mock.state() : req<StateOut>('GET', '/state')),
   competitors: () => (isMock() ? mock.competitors() : req<Competitor[]>('GET', '/competitors')),
-  addCompetitor: (body: { name: string; url?: string; phone?: string }) =>
+  addCompetitor: (body: { name: string; url?: string; phone?: string; distance_m?: number | null; prices?: { product: string; price: number }[]; fill_sample?: boolean }) =>
     isMock() ? mock.addCompetitor(body) : req<Competitor>('POST', '/competitors', body),
   scan: (slug: string) =>
     isMock() ? mock.scan(slug) : req<{ changes: ChangeOut[] }>('POST', `/scan/${encodeURIComponent(slug)}`, undefined, 22000),
@@ -61,7 +61,8 @@ export const api = {
     isMock() ? mock.history(q) : req<HistorySeries[]>('GET', `/history${qs({ competitor: q.competitor, product: q.product, days: q.days ?? 30 })}`),
   changes: () => (isMock() ? mock.state().then((s) => s.insights.map((i) => i.change)) : req<ChangeOut[]>('GET', '/changes')),
   signals: () => (isMock() ? mock.state().then((s) => s.signals) : req<Signal[]>('GET', '/signals')),
-  threatBreakdown: (slug: string) => req<ThreatBreakdown>('GET', `/threats/${encodeURIComponent(slug)}/breakdown`),
+  threatBreakdown: (slug: string) =>
+    isMock() ? mock.threatBreakdown(slug) : req<ThreatBreakdown>('GET', `/threats/${encodeURIComponent(slug)}/breakdown`),
   threats: () => (isMock() ? mock.state().then((s) => s.threats) : req<ThreatOut[]>('GET', '/threats')),
   insights: () => (isMock() ? mock.state().then((s) => s.insights) : req<InsightOut[]>('GET', '/insights')),
 
@@ -73,23 +74,39 @@ export const api = {
     isMock() ? mock.deny({ action_id }) : req<ActionOut>('POST', '/deny', action_id != null ? { action_id } : {}),
 
   context: (ctx: HoverContext) => (isMock() ? mock.context() : req<{ ok: boolean }>('POST', '/context', ctx, 3000)),
-  ask: (question: string) => (isMock() ? mock.ask({ question }) : req<AnswerOut>('POST', '/ask', { question }, 15000)),
+  ask: (question: string, target?: HoverContext | null) =>
+    isMock()
+      ? mock.ask({ question, target })
+      : req<AnswerOut>('POST', '/ask', target ? { question, context: target } : { question }, 15000),
   /** Set up from the owner's website (and/or name + address). Progress arrives as `setup_progress` events. */
-  setup: (body: { website?: string; name?: string; address?: string }) => req<{ ok: boolean }>('POST', '/setup', body),
-  setupCancel: () => req<{ stopped: boolean }>('POST', '/setup/cancel'),
+  setup: (body: { website?: string; name?: string; address?: string }) =>
+    isMock() ? mock.setup(body) : req<{ ok: boolean }>('POST', '/setup', body),
+  setupCancel: () =>
+    isMock() ? mock.setupCancel() : req<{ stopped: boolean }>('POST', '/setup/cancel'),
   /** Send a reviewed price-request email (never automatic). */
   contactSend: (id: number, body: { to: string; subject: string; body: string }) => req<ContactOut>('POST', `/contacts/${id}/send`, body, 30000),
   /** Paste the competitor's reply; the prices in it go into the grid. */
   contactReply: (id: number, text: string) => req<{ items: { product: string; price: number }[] }>('POST', `/contacts/${id}/reply`, { text }, 30000),
-  emailAccount: () => req<EmailAccountOut>('GET', '/email-account'),
+  emailAccount: () => (isMock() ? mock.emailAccount() : req<EmailAccountOut>('GET', '/email-account')),
   /** Checks the login works (sends nothing), then saves it. */
   emailAccountSave: (body: { email: string; password: string; provider?: 'smtp' | 'brevo'; display_name?: string; smtp_host?: string; smtp_port?: number }) =>
-    req<EmailAccountOut>('POST', '/email-account', body, 30000),
-  emailAccountTest: () => req<{ ok: boolean; to: string }>('POST', '/email-account/test', undefined, 30000),
-  emailAccountDelete: () => req<{ ok: boolean }>('DELETE', '/email-account'),
-  emailAccountGuess: (email: string) => req<{ smtp_host: string | null; smtp_port: number | null; help_url: string | null }>('GET', `/email-account/guess?email=${encodeURIComponent(email)}`),
-  /** Type-anything: a website to track, our prices, "research X", or a question. Live backend only. */
-  query: (text: string) => req<QueryOut>('POST', '/query', { text }, 60000),
+    isMock()
+      ? Promise.reject(new ApiError(501, 'Saving an email account requires the live backend.'))
+      : req<EmailAccountOut>('POST', '/email-account', body, 30000),
+  emailAccountTest: () =>
+    isMock()
+      ? Promise.reject(new ApiError(501, 'Sending a test email requires the live backend.'))
+      : req<{ ok: boolean; to: string }>('POST', '/email-account/test', undefined, 30000),
+  emailAccountDelete: () =>
+    isMock()
+      ? Promise.reject(new ApiError(501, 'Removing an email account requires the live backend.'))
+      : req<{ ok: boolean }>('DELETE', '/email-account'),
+  emailAccountGuess: (email: string) =>
+    isMock()
+      ? mock.emailAccountGuess()
+      : req<{ smtp_host: string | null; smtp_port: number | null; help_url: string | null }>('GET', `/email-account/guess?email=${encodeURIComponent(email)}`),
+  /** Type-anything: a website to track, our prices, "research X", or a question. */
+  query: (text: string) => (isMock() ? mock.query(text) : req<QueryOut>('POST', '/query', { text }, 60000)),
   ui: (command: string) => (isMock() ? mock.ui({ command }) : req<UiAction>('POST', '/ui', { command })),
   mentions: (text: string, source: 'listen' | 'dictation' | 'debug') =>
     isMock() ? mock.mentions({ text, source }) : req<{ entities: string[] }>('POST', '/mentions', { text, source }),

@@ -69,6 +69,8 @@ interface Store {
 
   hover: HoverContext | null
   prevHover: HoverContext | null
+  /** exact element locked while holding Space to ask out loud */
+  askTarget: HoverContext | null
   askPending: { question?: string; rings: string[]; since: number } | null
   answer: AnswerBubble | null
 
@@ -93,6 +95,12 @@ interface Store {
   setupOpen: boolean
   /** id of the email being reviewed in the dialog */
   emailOpen: number | null
+  /** modal to add/switch your own businesses (supports owning more than one business) */
+  addBusinessOpen: boolean
+  /** modal to manually add a specific competitor (even outside auto-discovery) */
+  addCompetitorOpen: boolean
+  /** list of the owner's own businesses added/active in this session */
+  myBusinesses: Business[]
 }
 
 export const useStore = create<Store>(() => ({
@@ -106,7 +114,7 @@ export const useStore = create<Store>(() => ({
 
   pendingChanges: [], mentions: [], flashing: {}, scanning: {},
 
-  hover: null, prevHover: null, askPending: null, answer: null,
+  hover: null, prevHover: null, askTarget: null, askPending: null, answer: null,
 
   view: DEFAULT_VIEW, viewHistory: [], highlight: null,
 
@@ -123,6 +131,9 @@ export const useStore = create<Store>(() => ({
   settingsOpen: false,
   setupOpen: false,
   emailOpen: null,
+  addBusinessOpen: false,
+  addCompetitorOpen: false,
+  myBusinesses: [],
 }))
 
 export const set = useStore.setState
@@ -130,12 +141,67 @@ export const set = useStore.setState
 /** Home: the dashboard as it first opens. Closes setup and dialogs, clears filters and answers. */
 export function goHome() {
   useStore.setState({
-    setupOpen: false, emailOpen: null, settingsOpen: false, answer: null, askPending: null, highlight: null,
+    setupOpen: false, emailOpen: null, settingsOpen: false, addBusinessOpen: false, addCompetitorOpen: false,
+    askTarget: null, answer: null, askPending: null, highlight: null,
     view: DEFAULT_VIEW, viewHistory: [],
   })
   document.querySelectorAll('[data-scroll-home]').forEach((el) => el.scrollTo({ top: 0, behavior: 'smooth' }))
 }
+
+/** Finds an existing price-request email draft for a competitor, or creates one so Email always opens immediately. */
+export function openEmailForCompetitor(slug: string, name: string, missingProduct?: string) {
+  const { contacts, business } = get()
+  const isJoesBakery = /joe'?s\s+bakery/i.test(name) || slug === 'joes-bakery'
+  const demoEmail = isJoesBakery ? 'hello@joesbakery.example' : null
+  const existing = contacts.find((c) => c.competitor_slug === slug && c.status !== 'replied')
+  if (existing) {
+    if (demoEmail && !existing.to) {
+      const updated: ContactOut = { ...existing, to: demoEmail, status: 'draft' }
+      set((s) => ({ contacts: s.contacts.map((c) => (c.id === existing.id ? updated : c)), emailOpen: updated.id }))
+      return
+    }
+    set({ emailOpen: existing.id })
+    return
+  }
+  const nextId = contacts.reduce((max, c) => Math.max(max, c.id), 100) + 1
+  const itemText = missingProduct ? `your current price for ${missingProduct}` : 'your current menu prices'
+  const sender = business?.name ? `from ${business.name}` : ''
+  const draft: ContactOut = {
+    id: nextId,
+    competitor_slug: slug,
+    competitor_name: name,
+    to: demoEmail,
+    subject: `Quick question about ${missingProduct ? `${missingProduct} pricing` : 'menu prices'}`,
+    body: `Hi ${name} team,\n\nI'm reaching out ${sender} to ask if you'd be open to sharing ${itemText} since I couldn't find them listed online.\n\nThank you very much,\n${business?.name || 'Local business owner'}`,
+    status: demoEmail ? 'draft' : 'no_email',
+    error: null,
+    sent_at: null,
+  }
+  set((s) => ({ contacts: [draft, ...s.contacts], emailOpen: draft.id }))
+}
 export const get = useStore.getState
+
+function mergeBusinessList(existing: Business[], next: Business | null | undefined): Business[] {
+  if (!next) return existing
+  const key = (b: Business) => `${b.name.trim().toLowerCase()}|${(b.address || '').trim().toLowerCase()}`
+  const k = key(next)
+  const hit = existing.find((b) => key(b) === k)
+  if (hit) return existing.map((b) => (key(b) === k ? next : b))
+  return [...existing, next]
+}
+
+export function addMyBusiness(biz: Business) {
+  set((s) => ({
+    business: biz,
+    myBusinesses: mergeBusinessList(s.myBusinesses, biz),
+    grid: s.grid
+      ? {
+          ...s.grid,
+          columns: s.grid.columns.map((c) => (c.is_us ? { ...c, name: biz.name } : c)),
+        }
+      : s.grid,
+  }))
+}
 
 export function loadState(s: StateOut) {
   const owner = ownerOf(s.business)
@@ -143,7 +209,7 @@ export function loadState(s: StateOut) {
     queryOwner = owner
     set({ queries: loadQueries(owner), answer: null })
   }
-  set({
+  set((prev) => ({
     our_menu: s.our_menu ?? [],
     competitors: s.competitors ?? [],
     grid: s.grid ?? null,
@@ -154,6 +220,7 @@ export function loadState(s: StateOut) {
     listening: !!s.listening,
     last_scan_at: s.last_scan_at ?? null,
     business: s.business ?? null,
+    myBusinesses: mergeBusinessList(prev.myBusinesses, s.business ?? null),
     setup: s.setup ?? { running: false, steps: [], error: null },
     contacts: s.contacts ?? [],
     emailProvider: s.email_provider ?? null,
@@ -161,7 +228,7 @@ export function loadState(s: StateOut) {
     pendingChanges: [],
     mentions: [],
     loaded: true,
-  })
+  }))
 }
 
 let toastId = 1

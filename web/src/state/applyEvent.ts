@@ -137,12 +137,13 @@ export function applyEvent(evt: LiveEvent) {
   }
 }
 
-/** Marks the hovered element(s) with a soft cyan ring while an ask is pending. */
-export function startAsk(question?: string) {
+/** Marks the exact hovered/locked element(s) with a focus ring while an ask is pending. */
+export function startAsk(question?: string, lockedTarget?: import('@/lib/types').HoverContext | null) {
   const { hover, prevHover } = get()
+  const active = lockedTarget !== undefined ? lockedTarget : hover
   const compare = /\b(compare|these|both)\b/i.test(question ?? '')
-  const rings = [hover?.element_id, compare ? prevHover?.element_id : undefined].filter(Boolean) as string[]
-  set({ askPending: { question, rings, since: Date.now() }, answer: null })
+  const rings = [active?.element_id, compare ? prevHover?.element_id : undefined].filter(Boolean) as string[]
+  set({ askTarget: null, askPending: { question, rings, since: Date.now() }, answer: null })
   setTimeout(() => {
     const p = get().askPending
     if (p && Date.now() - p.since >= 12000) set({ askPending: null })

@@ -1,0 +1,14 @@
+{
+  "name": "signalgrid",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "web"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=signalgrid-web",
+    "build": "npm run build --workspace=signalgrid-web",
+    "lint": "npm run lint --workspace=signalgrid-web",
+    "preview": "npm run preview --workspace=signalgrid-web"
+  }
+}

@@ -136,14 +136,16 @@ export function Timeline({ className }: { className?: string }) {
               </g>
             ))}
           </svg>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 px-1 pt-1 text-[0.78rem] text-ink-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 pt-1 text-[0.76rem] text-ink-2">
             {lines.map((l) => (
               <span key={l.slug} className="flex items-center gap-1.5">
-                <span className="h-0.5 w-3.5 rounded-full" style={{ background: colorOf(l.slug) }} />
+                {l.slug === 'us'
+                  ? <span className="h-[2px] w-4 border-t-2 border-dashed border-[#152A32]" aria-hidden />
+                  : <span className="h-0.5 w-3.5 rounded-full" style={{ background: colorOf(l.slug) }} aria-hidden />}
                 {name(l.slug)} <span className="tnum font-mono text-ink-3">{money(l.last.price)}</span>
               </span>
             ))}
-            {markers.length > 0 && <span className="flex items-center gap-1.5 text-ink-3"><span className="h-2.5 w-2.5 rounded-[2px] border border-ink-2" /> news</span>}
+            {markers.length > 0 && <span className="flex items-center gap-1.5 text-ink-3"><span className="h-2.5 w-2.5 rounded-[2px] border border-ink-2" aria-hidden /> local news</span>}
             {young && <span className="ml-auto text-ink-3">Tracking started today. History fills in as prices are rechecked.</span>}
           </div>
         </>

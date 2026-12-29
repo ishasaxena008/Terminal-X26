@@ -14,7 +14,7 @@ let nextId = Date.now()
 export async function submitQuery(text: string) {
   const q = text.trim()
   if (!q) return
-  if (get().mode !== 'live' || !get().backendOnline) {
+  if (get().mode === 'live' && !get().backendOnline) {
     toast('The backend isn’t running, so there’s nothing to ask yet.', 'error')
     return
   }
@@ -42,8 +42,8 @@ export async function submitQuery(text: string) {
 
 function suggestions(hasPrices: boolean, hasCompetitors: boolean): string[] {
   if (!hasPrices) return ['Our latte is $4.75, cappuccino $4.50, drip coffee $2.75']
-  if (!hasCompetitors) return ['Track https://', 'Research the cafés near me']
-  return ['Who is undercutting me?', 'Should I change my latte price?', 'What changed this week?']
+  if (!hasCompetitors) return ['Add Pilot Coffee', 'Research cafés near me']
+  return ['Who is undercutting me?', 'Add Pilot Coffee', 'Should I raise my latte price?']
 }
 
 export function Composer() {
@@ -105,16 +105,20 @@ export function Composer() {
   }
 
   const placeholder = !hasPrices
-    ? 'Start with your prices, e.g. “our latte is $4.75”'
+    ? 'Type your prices, e.g. “our latte is $4.75”'
     : !hasCompetitors
-      ? 'Paste a competitor’s website or menu link'
-      : 'Ask anything, or paste a competitor’s website'
+      ? 'Add a shop name or paste their website link'
+      : 'Ask anything, update prices, or add a business'
 
   return (
     <div className="border-b border-line p-3">
+      <div className="mb-2 flex items-baseline justify-between gap-2 px-0.5">
+        <span className="text-[0.82rem] font-semibold text-ink">Assistant</span>
+        <span className="text-[0.74rem] text-ink-3">Type or use the mic below</span>
+      </div>
       <form
         onSubmit={send}
-        className="flex items-end gap-2 rounded-xl border border-line-2 bg-panel py-1.5 pl-3.5 pr-1.5 transition-[border-color,box-shadow] duration-150 focus-within:border-accent focus-within:shadow-[0_0_0_3px_rgb(45_73_193/0.12)]"
+        className="flex items-end gap-2 rounded-xl border border-line-2 bg-panel py-1.5 pl-3.5 pr-1.5 transition-[border-color,box-shadow] duration-150 focus-within:border-accent focus-within:shadow-[0_0_0_3px_rgb(31_78_121/0.12)]"
       >
         <label htmlFor="sg-query" className="sr-only">Ask Watchdog</label>
         <textarea
