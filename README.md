@@ -1,35 +1,27 @@
 # Watchdog
 
-Watchdog helps independent business owners track local competitors in real time. It maps nearby businesses, compares menu and product prices side by side, explains why competitor scores change, and lets you point at any number and ask questions out loud or in chat. Watchdog never alters anything or contacts another business on its own—every decision stays in your hands.
+**Track local competitors, spot price changes, and ask questions about your pricing—by text or voice.**
 
-## Features
+Built for independent business owners who don't have time to check competitor websites every morning. Watchdog finds nearby shops, compares prices side by side, explains who poses the biggest threat, and never changes anything or messages anyone without your approval.
 
-- **Unified Website & Dashboard** — One persistent top navigation bar connects **About** (with hover dropdown links to *Mission*, *How it works*, *FAQ*, and *The team*), **Overview**, **Competitors**, and **Research**, plus **+ Add business**.
-- **Automatic Competitor Discovery** — Set up your business by website, name, or address. Watchdog detects your business type (café, bakery, pizza shop, restaurant, grocery, salon, and more), finds your coordinates with OpenStreetMap (Nominatim → Photon), and searches for nearby competitors using the Overpass API.
-- **Multiple Businesses** — Use **+ Add business** to manage and switch between more than one shop or location, automatically refreshing the menu items, price grid, threat scores, and timeline chart for each business.
-- **Manual Competitor Tracking** — Use **+ Add competitor** on **Overview** or **Competitors** to track any specific business manually—even one outside auto-discovery or in a different field—with optional website, category, distance, and known prices.
-- **Threat Scores & Context** — Competitors are ranked `0–100` (with a clickable **?** guide explaining Low, Medium, and High ranges), broken down by closeness, price gap, recent cuts, openings, and reviews, alongside a **Their menu: what changed** diff panel.
-- **Price Grid & History Chart** — Side-by-side price comparison with color-coded legends (*green* = cheapest, *−%* = below you) and clickable rows that plot historical price steps on the timeline chart.
-- **Built-in Voice Integration** — Works directly in your browser with no extra apps or downloads required:
-  - **Point-and-Ask (Hold Space):** Point at any price cell, competitor card, or chart element, hold **Space**, and ask a question out loud. Watchdog locks onto the exact element under your cursor, highlights it with a **Captured** ring, and answers using your live tracked data.
-  - **Assistant Voice Dictation:** Click the microphone inside the Assistant panel to speak your prices, competitor lookups, or pricing questions hands-free.
-- **Missing-Data Outreach** — Side-by-side **Call** and **Email** buttons appear *only* where pricing data is unavailable online. **Email** opens an editable draft (nothing is sent without your click), and **Call** provides the outreach entry point (telephony is disabled in the standalone preview).
+## What It Does
 
-## Architecture
+- **Finds Competitors Automatically** — Enter your business name, website, or address. Watchdog detects your business type (café, bakery, pizza shop, grocery, salon, etc.) and pulls nearby matches from OpenStreetMap.
+- **Compares Prices & Trends** — Side-by-side price table (`green` = cheapest, `−%` = below you), clickable rows that graph price history, and a **What changed** log for recent cuts.
+- **Explains Threat Scores (0–100)** — Ranks competitors by distance, price gap, recent cuts, openings, and reviews, with a clickable **?** guide explaining Low, Medium, and High scores.
+- **Supports Multiple Businesses & Manual Adds** — Switch between shops you own with **+ Add business**, or track any specific competitor manually with **+ Add competitor** (even outside your category).
+- **Built-In Voice & Point-and-Ask** — No extra downloads needed. Hover over any price or card, hold **Space**, and ask a question out loud—Watchdog locks onto that exact item and answers from your data. You can also dictate or type in the **Assistant** panel.
+- **Safe Outreach for Missing Data** — Shows **Call** and **Email** buttons only when a competitor's prices aren't online. Email opens a pre-written draft for you to edit before sending (calling is disabled in the preview).
+
+## How It Works
 
 ```mermaid
 flowchart LR
-  User[Owner: UI, Chat & Hold Space] --> Web[Watchdog Web App<br/>React + Vite + Tailwind]
-  Web -->|Hover / Pointer Capture| Ask[Point-and-Ask Layer]
-  Web -->|Category & Address| OSM[OpenStreetMap<br/>Nominatim · Photon · Overpass]
-  Web -->|Standalone Mode| Mock[Browser State & Fixtures]
-  Web -->|Live Mode REST + WS| API[FastAPI Backend]
-  API --> Engine[Competitor Scraper & Diff Engine]
-  Engine --> Sites[Public Competitor Websites]
-  API --> Gemini[Optional Gemini API<br/>Google-Grounded Search & Q&A]
-  API --> Mail[Optional Email Drafts<br/>SMTP / Brevo]
-  Engine --> WS[Live WebSocket Events]
-  WS --> Web
+  You[You: Click, Type, or Hold Space] --> App[Watchdog Website<br/>React + TypeScript]
+  App --> Maps[OpenStreetMap<br/>Finds nearby shops]
+  App --> Voice[Browser Voice API<br/>Built-in mic + point-and-ask]
+  App --> Data[Sample Data<br/>Preview mode]
+  App -.-> Backend[Optional Python Backend<br/>Live web scraping + Gemini + Email]
 ```
 
 ## Getting Started
@@ -111,20 +103,11 @@ VITE_MOCK=0
 
 ## Project Structure
 
-```text
-web/          React 19 + Vite + Tailwind CSS v4 frontend (includes built-in voice integration)
-backend/      FastAPI backend, OpenStreetMap discovery, scraper & WebSocket server
-shared/       Shared sample fixtures and contracts
-demo-sites/   Local sample storefront pages for scraping tests
-```
-
-## Troubleshooting
-
-- **Voice input isn't starting:** Hold-to-ask and the Assistant microphone use the browser's Web Speech API (`SpeechRecognition`), which requires a Chromium-based browser (Chrome or Edge) and microphone permission.
-- **No nearby businesses returned by OpenStreetMap:** Include a street address or city name when setting up your business. If OpenStreetMap is temporarily unavailable or sparse, Watchdog falls back to category-matched starter competitors and you can add locals via **+ Add competitor**.
-- **API returns `401` in live mode:** Ensure `VITE_API_TOKEN` matches `API_TOKEN` in `.env`.
-- **Competitor sites not updating:** Confirm `WATCHER_ENABLED=true`, `SEED_DEMO=false`, and `VITE_MOCK=0` are set and that `CORS_ORIGINS` allows your frontend URL.
+1. **Web:**          React 19 + Vite + Tailwind CSS v4 frontend (includes built-in voice integration)
+2. **Backend:**     FastAPI backend, OpenStreetMap discovery, scraper & WebSocket server
+3. **Shared:**       Shared sample fixtures and contracts
+4. **Demo-sites:**   Local sample storefront pages for scraping tests
 
 ## Team
 
-Created by a team of undergrad students from **University of Waterloo** at the Terminal X 26 hackathon across six focused tracks.
+Created by a team of 6 undergrad students from **University of Waterloo** at the Terminal X26 hackathon.
