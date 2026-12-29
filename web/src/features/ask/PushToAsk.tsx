@@ -1,4 +1,4 @@
-// Point-and-ask without VoiceOS: point at anything, HOLD SPACE, say the question, let go.
+// Built-in point-and-ask voice integration: point at anything, HOLD SPACE, say the question, let go.
 // Captures the exact element under the mouse pointer at the moment Space is pressed.
 import { useEffect, useRef, useState } from 'react'
 import { api } from '@/lib/api'
