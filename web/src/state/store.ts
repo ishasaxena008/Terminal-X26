@@ -44,6 +44,34 @@ export function saveQueries(q: QueryEntry[]) {
   try { localStorage.setItem(QUERY_KEY, JSON.stringify({ owner: queryOwner, items })) } catch { /* quota */ }
 }
 
+const MY_BIZ_KEY = 'sg-my-businesses'
+export const DEMO_BUSINESS: Business = {
+  name: "Priya's Café",
+  website: null,
+  address: 'Toronto, ON',
+  lat: 43.6577,
+  lng: -79.3788,
+  category: 'cafe',
+  radius_m: 1200,
+}
+
+export function isDemoBusiness(b: Business | null | undefined): boolean {
+  if (!b) return false
+  const norm = (s: string) => s.toLowerCase().replace(/[’']/g, '').replace(/é/g, 'e').trim()
+  return norm(b.name) === norm(DEMO_BUSINESS.name)
+}
+
+function loadSavedBusinesses(): Business[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MY_BIZ_KEY) || '[]')
+    return Array.isArray(raw) ? raw.filter((b) => b && typeof b.name === 'string' && !isDemoBusiness(b)) : []
+  } catch { return [] }
+}
+
+function saveBusinesses(list: Business[]) {
+  try { localStorage.setItem(MY_BIZ_KEY, JSON.stringify(list.filter((b) => !isDemoBusiness(b)))) } catch { /* quota */ }
+}
+
 interface Store {
   mode: Mode
   wsConnected: boolean
@@ -133,7 +161,7 @@ export const useStore = create<Store>(() => ({
   emailOpen: null,
   addBusinessOpen: false,
   addCompetitorOpen: false,
-  myBusinesses: [],
+  myBusinesses: loadSavedBusinesses(),
 }))
 
 export const set = useStore.setState
@@ -197,22 +225,27 @@ export function sameBusiness(a: Business, b: Business | null | undefined): boole
 }
 
 export function addMyBusiness(biz: Business) {
-  set((s) => ({
-    business: biz,
-    myBusinesses: mergeBusinessList(s.myBusinesses, biz),
-    grid: s.grid
-      ? {
-          ...s.grid,
-          columns: s.grid.columns.map((c) => (c.is_us ? { ...c, name: biz.name } : c)),
-        }
-      : s.grid,
-  }))
+  set((s) => {
+    const nextList = isDemoBusiness(biz) ? s.myBusinesses : mergeBusinessList(s.myBusinesses, biz)
+    saveBusinesses(nextList)
+    return {
+      business: biz,
+      myBusinesses: nextList,
+      grid: s.grid
+        ? {
+            ...s.grid,
+            columns: s.grid.columns.map((c) => (c.is_us ? { ...c, name: biz.name } : c)),
+          }
+        : s.grid,
+    }
+  })
 }
 
 export function removeMyBusiness(biz: Business): Business[] {
   let remaining: Business[] = []
   set((s) => {
     remaining = s.myBusinesses.filter((b) => !sameBusiness(b, biz))
+    saveBusinesses(remaining)
     return { myBusinesses: remaining }
   })
   return remaining
@@ -273,7 +306,13 @@ export function loadState(s: StateOut) {
       listening: !!s.listening,
       last_scan_at: s.last_scan_at ?? null,
       business: s.business ?? null,
-      myBusinesses: mergeBusinessList(prev.myBusinesses, s.business ?? null),
+      myBusinesses: (() => {
+        const nextList = s.business && !isDemoBusiness(s.business)
+          ? mergeBusinessList(prev.myBusinesses, s.business)
+          : prev.myBusinesses
+        if (nextList !== prev.myBusinesses) saveBusinesses(nextList)
+        return nextList
+      })(),
       setup: s.setup ?? { running: false, steps: [], error: null },
       contacts: s.contacts ?? [],
       emailProvider: s.email_provider ?? null,

@@ -670,7 +670,7 @@ async def _prices_from_web_search(prof: dict) -> None:
     area = prof.get("address") or ""
     focus = ", ".join(ours[:8]) or "their most popular items"
     found = 0
-    sem = asyncio.Semaphore(3)
+    sem = asyncio.Semaphore(2)
 
     async def one(cid: int, name: str) -> None:
         nonlocal found
@@ -678,7 +678,7 @@ async def _prices_from_web_search(prof: dict) -> None:
             out = await llm.agenerate_grounded(
                 f'Current prices at "{name}"' + (f" near {area}" if area else "") + f". Focus on: {focus}. "
                 'Return {"items":[{"product":"Latte","price":4.5,"size_oz":null}]} with only prices you found, '
-                'or {"items":[]}.', system=_PRICE_SEARCH_SYSTEM, max_tokens=500)
+                'or {"items":[]}.', system=_PRICE_SEARCH_SYSTEM, max_tokens=900, timeout=25.0)
         data = llm._parse_json(out["text"]) if out else None
         items = []
         for it in (data or {}).get("items", []) if isinstance(data, dict) else []:

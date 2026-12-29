@@ -113,6 +113,7 @@ export const api = {
   research: () => (isMock() ? mock.research() : req<ResearchCard[]>('GET', '/research')),
   listen: (on: boolean) => (isMock() ? mock.listen({ on }) : req<{ on: boolean }>('POST', '/listen', { on })),
   briefing: () => (isMock() ? mock.briefing() : req<{ text: string; sentences: string[] }>('GET', '/briefing')),
+  loadDemo: () => (isMock() ? mock.reset() : req<{ ok: boolean }>('POST', '/demo')),
   deleteBusiness: () => (isMock() ? mock.deleteBusiness() : req<{ ok: boolean }>('DELETE', '/business')),
   reset: () => (isMock() ? mock.reset() : req<{ ok: boolean }>('POST', '/reset')),
 }

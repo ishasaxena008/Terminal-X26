@@ -439,6 +439,24 @@ def delete_business(session: Session = Depends(get_session)):
     return {"ok": True}
 
 
+@router.post("/demo", dependencies=auth)
+def load_demo(session: Session = Depends(get_session)):
+    """Switch back to the interactive sample demo (Priya's Café) anytime, even when SEED_DEMO=false."""
+    try:
+        httpx.post(f"{DEMO_SITE_URL.replace('://localhost', '://127.0.0.1')}/api/reset", timeout=1.5)
+    except Exception:
+        pass
+    wipe_db(session)
+    seed.seed(session)
+    from .. import business
+    business.load(session)
+    state.setup = {"running": False, "steps": [], "error": None}
+    state.reset()
+    emit("listening", {"on": False})
+    emit("state_reset", {})
+    return {"ok": True}
+
+
 # --------------- debug helpers (not in contract, safe to use) ---------------
 @router.get("/events/recent")
 def recent_events(limit: int = 50, type: Optional[str] = None):

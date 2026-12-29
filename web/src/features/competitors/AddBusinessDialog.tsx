@@ -6,7 +6,11 @@ import { api } from '@/lib/api'
 import { detectDeviceAddress } from '@/lib/locate'
 import type { Business } from '@/lib/types'
 import { Button, cx } from '@/lib/ui'
-import { addMyBusiness, clearWorkspace, removeMyBusiness, sameBusiness, set, toast, useStore } from '@/state/store'
+import { reloadState } from '@/lib/ws'
+import {
+  addMyBusiness, clearWorkspace, DEMO_BUSINESS, isDemoBusiness,
+  removeMyBusiness, sameBusiness, set, toast, useStore,
+} from '@/state/store'
 
 const field =
   'h-10 w-full rounded-lg border border-line-2 bg-panel px-3 text-[0.92rem] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-ink-3 focus:border-accent focus:shadow-[0_0_0_3px_rgb(31_78_121/0.12)] disabled:opacity-60'
@@ -24,6 +28,7 @@ export function AddBusinessDialog() {
   const [locating, setLocating] = useState(false)
   const [confirmKey, setConfirmKey] = useState<string | null>(null)
   const [deletingKey, setDeletingKey] = useState<string | null>(null)
+  const [loadingDemo, setLoadingDemo] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const fillMyLocation = async () => {
@@ -68,6 +73,22 @@ export function AddBusinessDialog() {
     set({ addBusinessOpen: false })
     openTab('overview')
     runDiscoveryFor(biz)
+  }
+
+  const switchToDemo = async () => {
+    setLoadingDemo(true)
+    setError(null)
+    try {
+      await api.loadDemo()
+      await reloadState()
+      set({ addBusinessOpen: false, setupOpen: false, answer: null, askPending: null })
+      openTab('overview')
+      toast(`Opened sample demo (${DEMO_BUSINESS.name})`, 'success')
+    } catch (err) {
+      setError(`Couldn't load demo: ${(err as Error).message}`)
+    } finally {
+      setLoadingDemo(false)
+    }
   }
 
   const submit = (e: FormEvent) => {
@@ -176,11 +197,50 @@ export function AddBusinessDialog() {
             </header>
 
             <div className="space-y-4 px-5 py-4">
-              {businesses.length > 0 && (
-                <div>
-                  <p className="mb-2 text-[0.78rem] font-medium text-ink-3">Your businesses</p>
-                  <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-panel-2/40">
-                    {businesses.map((b) => {
+              <div>
+                <p className="mb-2 text-[0.78rem] font-medium text-ink-3">Your businesses</p>
+                <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-panel-2/40">
+                  {/* Pinned sample demo — always available, never deleted */}
+                  <li
+                    className={cx(
+                      'flex items-center gap-2 pr-3 transition-colors',
+                      isDemoBusiness(current) && 'bg-accent-soft/60',
+                    )}
+                  >
+                    <button
+                      type="button"
+                      disabled={loadingDemo}
+                      onClick={() => {
+                        setConfirmKey(null)
+                        void switchToDemo()
+                      }}
+                      className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-ink/5 disabled:opacity-60"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate text-[0.9rem] font-medium text-ink">{DEMO_BUSINESS.name}</span>
+                          <span className="shrink-0 rounded-md bg-ink/8 px-1.5 py-0.5 text-[0.68rem] font-medium text-ink-2">
+                            Demo
+                          </span>
+                        </div>
+                        <div className="truncate text-[0.78rem] text-ink-3">
+                          Sample café · always saved here
+                        </div>
+                      </div>
+                      {loadingDemo ? (
+                        <LoaderCircle size={14} className="shrink-0 animate-spin text-accent" aria-hidden="true" />
+                      ) : isDemoBusiness(current) ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 text-[0.78rem] font-medium text-accent">
+                          <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                          Active
+                        </span>
+                      ) : (
+                        <span className="shrink-0 text-[0.78rem] text-ink-3">Open</span>
+                      )}
+                    </button>
+                  </li>
+
+                  {businesses.map((b) => {
                       const k = keyOf(b)
                       const active = sameBusiness(b, current)
                       const confirming = confirmKey === k
@@ -255,9 +315,8 @@ export function AddBusinessDialog() {
                         </li>
                       )
                     })}
-                  </ul>
-                </div>
-              )}
+                </ul>
+              </div>
 
               <form onSubmit={submit} className="space-y-3">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1.4fr_1fr]">
