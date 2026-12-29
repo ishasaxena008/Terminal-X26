@@ -27,8 +27,10 @@ export default function App() {
   useLiveConnection()
   const fullscreen = useStore((s) => s.view.fullscreen)
   const hasData = useStore((s) => (s.grid?.products.length ?? 0) > 0)
-  const needsSetup = useStore((s) => s.loaded && (s.setupOpen || (s.mode === 'live' && !s.business)))
   const tab = useTab((s) => s.tab)
+  const needsSetup = useStore(
+    (s) => s.loaded && (s.setupOpen || (tab !== 'about' && s.mode === 'live' && !s.business)),
+  )
   const isAbout = tab === 'about' && !needsSetup
 
   return (

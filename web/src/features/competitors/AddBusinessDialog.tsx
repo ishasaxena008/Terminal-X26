@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Building2, Check, Plus, X } from 'lucide-react'
+import { Building2, Check, LoaderCircle, LocateFixed, Plus, X } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { openTab } from '@/app/tabs'
 import { api } from '@/lib/api'
+import { detectDeviceAddress } from '@/lib/locate'
 import type { Business } from '@/lib/types'
 import { Button, cx } from '@/lib/ui'
 import { addMyBusiness, set, toast, useStore } from '@/state/store'
@@ -20,7 +21,21 @@ export function AddBusinessDialog() {
   const [website, setWebsite] = useState('')
   const [address, setAddress] = useState('')
   const [category, setCategory] = useState('')
+  const [locating, setLocating] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const fillMyLocation = async () => {
+    setLocating(true)
+    setError(null)
+    try {
+      const loc = await detectDeviceAddress()
+      setAddress(loc.address)
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setLocating(false)
+    }
+  }
 
   useEffect(() => {
     if (!open) return
@@ -203,12 +218,23 @@ export function AddBusinessDialog() {
                     />
                   </label>
                   <label className="block">
-                    <span className="mb-1 block text-[0.82rem] font-medium text-ink-2">City or address (optional)</span>
+                    <span className="mb-1 flex items-center justify-between gap-2 text-[0.82rem] font-medium text-ink-2">
+                      <span>City &amp; country</span>
+                      <button
+                        type="button"
+                        onClick={fillMyLocation}
+                        disabled={locating}
+                        className="inline-flex cursor-pointer items-center gap-1 text-[0.76rem] font-medium text-[#1F4E79] hover:underline disabled:opacity-50"
+                      >
+                        {locating ? <LoaderCircle size={11} className="animate-spin" aria-hidden="true" /> : <LocateFixed size={11} strokeWidth={2} aria-hidden="true" />}
+                        {locating ? 'Locating…' : 'Use mine'}
+                      </button>
+                    </span>
                     <input
                       className={field}
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
-                      placeholder="Waterloo, ON"
+                      placeholder="Waterloo, ON, Canada"
                     />
                   </label>
                 </div>

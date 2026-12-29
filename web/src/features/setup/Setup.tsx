@@ -1,7 +1,8 @@
 import { motion } from 'framer-motion'
-import { ArrowLeft, ArrowRight, Check, LoaderCircle, MapPin, Square, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, LoaderCircle, LocateFixed, MapPin, Square, X } from 'lucide-react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { api } from '@/lib/api'
+import { detectDeviceAddress } from '@/lib/locate'
 import type { SetupStep } from '@/lib/types'
 import { cx } from '@/lib/ui'
 import { set, toast, useStore } from '@/state/store'
@@ -60,9 +61,24 @@ export function Setup() {
   const [manual, setManual] = useState(!!(prev?.address && !prev?.website))
   const [name, setName] = useState(prev?.website ? '' : prev?.name ?? '')
   const [address, setAddress] = useState(prev?.website ? '' : prev?.address ?? '')
+  const [locating, setLocating] = useState(false)
   const busy = setup.running
   const canRun = online || mode === 'mock'
   const started = useRef(false)
+
+  const fillMyLocation = async () => {
+    setLocating(true)
+    try {
+      const loc = await detectDeviceAddress()
+      setManual(true)
+      setAddress(loc.address)
+      toast(`Using your location: ${loc.address}`, 'success')
+    } catch (err) {
+      toast((err as Error).message, 'error')
+    } finally {
+      setLocating(false)
+    }
+  }
 
   // a new setup finished: back to the dashboard
   useEffect(() => {
@@ -121,20 +137,42 @@ export function Setup() {
           </label>
 
           {manual ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1.4fr]">
-              <label className="block">
-                <span className="mb-1.5 block text-[0.85rem] font-medium text-ink">Business name</span>
-                <input className={field} placeholder="Corner Café" value={name} onChange={(e) => setName(e.target.value)} disabled={busy} />
-              </label>
-              <label className="block">
-                <span className="mb-1.5 block text-[0.85rem] font-medium text-ink">Street address</span>
-                <input className={field} placeholder="123 Queen St W, Toronto" value={address} onChange={(e) => setAddress(e.target.value)} disabled={busy} />
-              </label>
+            <div className="space-y-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1.4fr]">
+                <label className="block">
+                  <span className="mb-1.5 block text-[0.85rem] font-medium text-ink">Business name</span>
+                  <input className={field} placeholder="Corner Café" value={name} onChange={(e) => setName(e.target.value)} disabled={busy} />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[0.85rem] font-medium text-ink">Street address / city &amp; country</span>
+                  <input className={field} placeholder="123 King St N, Waterloo, Canada" value={address} onChange={(e) => setAddress(e.target.value)} disabled={busy} />
+                </label>
+              </div>
+              <button
+                type="button"
+                onClick={fillMyLocation}
+                disabled={busy || locating}
+                className="inline-flex cursor-pointer items-center gap-1.5 text-[0.84rem] font-medium text-[#1F4E79] hover:underline hover:underline-offset-4 disabled:opacity-50"
+              >
+                {locating ? <LoaderCircle size={14} className="animate-spin" aria-hidden="true" /> : <LocateFixed size={14} strokeWidth={1.85} aria-hidden="true" />}
+                {locating ? 'Detecting your location…' : 'Use my device location'}
+              </button>
             </div>
           ) : (
-            <button type="button" onClick={() => setManual(true)} className="flex cursor-pointer items-center gap-1.5 text-[0.88rem] text-ink-2 hover:text-ink">
-              <MapPin size={14} strokeWidth={1.75} aria-hidden /> No website, or it doesn’t show your address? Add it
-            </button>
+            <div className="flex flex-wrap items-center gap-4">
+              <button type="button" onClick={() => setManual(true)} className="flex cursor-pointer items-center gap-1.5 text-[0.88rem] text-ink-2 hover:text-ink">
+                <MapPin size={14} strokeWidth={1.75} aria-hidden /> No website, or it doesn’t show your address? Add it
+              </button>
+              <button
+                type="button"
+                onClick={fillMyLocation}
+                disabled={busy || locating}
+                className="inline-flex cursor-pointer items-center gap-1.5 text-[0.86rem] font-medium text-[#1F4E79] hover:underline hover:underline-offset-4 disabled:opacity-50"
+              >
+                {locating ? <LoaderCircle size={14} className="animate-spin" aria-hidden="true" /> : <LocateFixed size={14} strokeWidth={1.85} aria-hidden="true" />}
+                {locating ? 'Detecting…' : 'Use my location'}
+              </button>
+            </div>
           )}
 
           <div className="mt-2 flex flex-wrap items-center gap-2.5 pt-1">
