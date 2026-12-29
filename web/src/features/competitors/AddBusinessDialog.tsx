@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Building2, Check, Plus, X } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { openTab } from '@/app/tabs'
+import { api } from '@/lib/api'
 import type { Business } from '@/lib/types'
 import { Button, cx } from '@/lib/ui'
 import { addMyBusiness, set, toast, useStore } from '@/state/store'
@@ -10,7 +11,7 @@ const field =
   'h-10 w-full rounded-lg border border-line-2 bg-panel px-3 text-[0.92rem] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-ink-3 focus:border-accent focus:shadow-[0_0_0_3px_rgb(31_78_121/0.12)] disabled:opacity-60'
 
 /** Modal for managing your own businesses (supports owning/switching between more than one business)
- *  with a quick link to manual competitor tracking or full OpenStreetMap setup. */
+ *  with automatic competitor discovery for each business type and location. */
 export function AddBusinessDialog() {
   const open = useStore((s) => s.addBusinessOpen)
   const current = useStore((s) => s.business)
@@ -31,10 +32,24 @@ export function AddBusinessDialog() {
 
   const close = () => set({ addBusinessOpen: false })
 
+  const runDiscoveryFor = (biz: Business) => {
+    set({ setup: { running: true, steps: [], error: null }, setupOpen: false })
+    api.setup({
+      name: biz.name,
+      website: biz.website ?? undefined,
+      address: biz.address ?? undefined,
+      category: biz.category,
+    }).catch((err) => {
+      set({ setup: { running: false, steps: [], error: (err as Error).message } })
+    })
+  }
+
   const switchTo = (biz: Business) => {
     addMyBusiness(biz)
-    toast(`Switched active business to ${biz.name}`, 'info')
+    toast(`Switched to ${biz.name} — refreshing nearby competitors…`, 'info')
     set({ addBusinessOpen: false })
+    openTab('overview')
+    runDiscoveryFor(biz)
   }
 
   const submit = (e: FormEvent) => {
@@ -53,17 +68,18 @@ export function AddBusinessDialog() {
       address: address.trim() || null,
       lat: null,
       lng: null,
-      category: category.trim().toLowerCase() || 'business',
+      category: category.trim().toLowerCase() || 'general',
       radius_m: 1200,
     }
     addMyBusiness(nextBiz)
-    toast(`Added ${cleanName} to your businesses`, 'success')
+    toast(`Added ${cleanName} — searching for nearby competitors…`, 'success')
     setName('')
     setWebsite('')
     setAddress('')
     setCategory('')
     set({ addBusinessOpen: false })
     openTab('overview')
+    runDiscoveryFor(nextBiz)
   }
 
   const isSame = (a: Business, b: Business | null) =>

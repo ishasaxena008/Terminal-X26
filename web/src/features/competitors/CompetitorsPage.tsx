@@ -1,6 +1,6 @@
 // Competitors page: why ONE competitor is a threat, and what they've been doing.
 // Deliberately shows what Overview doesn't: the score breakdown, their history, only what changed.
-import { Plus } from 'lucide-react'
+import { HelpCircle, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTab, openTab } from '@/app/tabs'
 import { api } from '@/lib/api'
@@ -51,6 +51,7 @@ function Chips({ active }: { active: string }) {
 function WhyBox({ slug }: { slug: string }) {
   const [b, setB] = useState<ThreatBreakdown | null>(null)
   const [failed, setFailed] = useState(false)
+  const [showHelp, setShowHelp] = useState(false)
   const threat = useStore((s) => s.threats.find((t) => t.slug === slug))
   const hover = useHoverContext({ element_id: `why:${slug}`, kind: 'competitor_card', competitor: slug, value: threat?.score, label: `Why ${threat?.name} is a threat` })
   useEffect(() => {
@@ -74,11 +75,39 @@ function WhyBox({ slug }: { slug: string }) {
             {lead.length > 0 && ` ${lead[0][0].toUpperCase()}${lead[0].slice(1)}${lead[1] ? ` and ${lead[1]}` : ''} matter most.`}
           </p>
         </div>
-        <div className="ml-auto shrink-0 text-right">
+        <div className="relative ml-auto shrink-0 text-right">
           <div className={cx('tnum font-[family-name:var(--font-display)] text-[3.4rem] font-extrabold leading-[0.9] tracking-[-0.03em]', score >= 40 ? 'text-danger' : 'text-[#152A32]')}>{score}</div>
-          <div className="mt-1 text-[0.85rem] text-ink-3">
-            out of 100{prev !== score ? `, ${score > prev ? 'up' : 'down'} from ${prev}` : ''}
+          <div className="mt-1 flex items-center justify-end gap-1.5 text-[0.85rem] text-ink-3">
+            <span>out of 100{prev !== score ? `, ${score > prev ? 'up' : 'down'} from ${prev}` : ''}</span>
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); setShowHelp((v) => !v) }}
+              aria-expanded={showHelp}
+              aria-label="What does this score out of 100 mean?"
+              title="What does this score mean?"
+              className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-ink/5 hover:text-[#1F4E79] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <HelpCircle size={15} strokeWidth={1.9} aria-hidden="true" />
+            </button>
           </div>
+          {showHelp && (
+            <div
+              role="dialog"
+              aria-label="Threat score guide"
+              onClick={(e) => e.stopPropagation()}
+              className="absolute right-0 top-full z-30 mt-2 w-[19rem] rounded-xl border border-line bg-panel p-4 text-left text-[0.84rem] leading-relaxed text-ink-2 shadow-[var(--shadow-pop)]"
+            >
+              <p className="font-semibold text-[#152A32]">What the score out of 100 means</p>
+              <p className="mt-1">
+                It measures how strongly this competitor could pull customers from you based on distance, price gap, recent cuts, openings, and reviews.
+              </p>
+              <ul className="mt-2.5 space-y-1 border-t border-line pt-2 text-[0.8rem]">
+                <li><span className="font-semibold text-[#152A32]">0–39 (Low):</span> Farther away or priced similar/higher than you.</li>
+                <li><span className="font-semibold text-amber">40–64 (Medium):</span> Worth watching—close by or undercutting on key items.</li>
+                <li><span className="font-semibold text-danger">65–100 (High):</span> Strong overlap, recent cuts, or big price gap right nearby.</li>
+              </ul>
+            </div>
+          )}
         </div>
       </div>
 

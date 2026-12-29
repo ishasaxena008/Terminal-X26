@@ -37,6 +37,21 @@ function initState(): StateOut {
   if (!s.business) s.business = { ...DEFAULT_BUSINESS }
   if (!s.setup) s.setup = { running: false, steps: [], error: null }
   if (!s.contacts) s.contacts = []
+
+  // Seed realistic recent menu changes for the top competitor (Daily Grind) so
+  // "Their menu: what changed" immediately demonstrates price diffs.
+  const oneDayAgo = new Date(Date.now() - 86_400_000).toISOString()
+  const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000).toISOString()
+  for (const cell of s.grid.cells) {
+    if (cell.slug === 'daily-grind' && cell.product === 'Latte' && cell.price != null) {
+      cell.prev_price = +(cell.price + 0.25).toFixed(2)
+      cell.changed_at = oneDayAgo
+    }
+    if (cell.slug === 'daily-grind' && cell.product === 'Cold Brew' && cell.price != null) {
+      cell.prev_price = +(cell.price + 0.40).toFixed(2)
+      cell.changed_at = twoDaysAgo
+    }
+  }
   return s
 }
 
@@ -657,7 +672,7 @@ export const mock = {
   },
 
   /** Live browser-side setup workflow: reads website name, geocodes with Nominatim/Photon, finds nearby businesses via Overpass. */
-  async setup(body: { website?: string; name?: string; address?: string }): Promise<{ ok: boolean }> {
+  async setup(body: { website?: string; name?: string; address?: string; category?: string }): Promise<{ ok: boolean }> {
     setupAbort?.abort()
     const ctrl = new AbortController()
     setupAbort = ctrl
@@ -674,6 +689,147 @@ export const mock = {
       push(true, null)
     }
 
+    const CATEGORY_PROFILES: Record<string, {
+      label: string
+      overpass: (r: number, lat: number, lng: number) => string
+      menu: { product: string; price: number }[]
+      fallback: { name: string; distance_m: number; url: string | null }[]
+    }> = {
+      bakery: {
+        label: 'bakery',
+        overpass: (r, lat, lng) => `[out:json][timeout:6];(node["shop"="bakery"](around:${r},${lat},${lng});way["shop"="bakery"](around:${r},${lat},${lng});node["amenity"="bakery"](around:${r},${lat},${lng});node["shop"="pastry"](around:${r},${lat},${lng}););out center 15;`,
+        menu: [
+          { product: 'Sourdough Loaf', price: 7.5 },
+          { product: 'Croissant', price: 4.25 },
+          { product: 'Baguette', price: 4.5 },
+          { product: 'Cinnamon Roll', price: 5.0 },
+          { product: 'Muffin', price: 3.75 },
+          { product: 'Cake Slice', price: 6.5 },
+        ],
+        fallback: [
+          { name: 'Flour & Crumb', distance_m: 320, url: null },
+          { name: 'Hearthstone Bakehouse', distance_m: 540, url: null },
+          { name: 'Golden Crust Bakery', distance_m: 780, url: null },
+          { name: 'Morning Rise Patisserie', distance_m: 1050, url: null },
+        ],
+      },
+      pizza: {
+        label: 'pizza shop',
+        overpass: (r, lat, lng) => `[out:json][timeout:6];(node["cuisine"~"pizza"](around:${r},${lat},${lng});way["cuisine"~"pizza"](around:${r},${lat},${lng});node["amenity"="fast_food"]["name"~"pizza|pizzeria",i](around:${r},${lat},${lng}););out center 15;`,
+        menu: [
+          { product: 'Margherita Pizza', price: 15.0 },
+          { product: 'Pepperoni Pizza', price: 17.0 },
+          { product: 'Cheese Slice', price: 4.0 },
+          { product: 'Garlic Knots', price: 6.5 },
+          { product: 'Caesar Salad', price: 9.5 },
+          { product: 'Soda Can', price: 2.5 },
+        ],
+        fallback: [
+          { name: 'Corner Slice', distance_m: 290, url: null },
+          { name: 'Woodfire Pizzeria', distance_m: 610, url: null },
+          { name: 'Little Naples', distance_m: 860, url: null },
+          { name: 'Brick Oven Pizza', distance_m: 1120, url: null },
+        ],
+      },
+      restaurant: {
+        label: 'restaurant',
+        overpass: (r, lat, lng) => `[out:json][timeout:6];(node["amenity"="restaurant"](around:${r},${lat},${lng});way["amenity"="restaurant"](around:${r},${lat},${lng}););out center 15;`,
+        menu: [
+          { product: 'House Burger', price: 15.5 },
+          { product: 'Chicken Wrap', price: 12.75 },
+          { product: 'Seasonal Salad', price: 13.0 },
+          { product: 'Fries', price: 5.5 },
+          { product: 'Soup of the Day', price: 7.5 },
+          { product: 'Soft Drink', price: 3.25 },
+        ],
+        fallback: [
+          { name: 'Bistro Nine', distance_m: 250, url: null },
+          { name: 'Oak Street Kitchen', distance_m: 510, url: null },
+          { name: 'Market Grill', distance_m: 790, url: null },
+          { name: 'The Corner Table', distance_m: 1090, url: null },
+        ],
+      },
+      grocery: {
+        label: 'grocery store',
+        overpass: (r, lat, lng) => `[out:json][timeout:6];(node["shop"~"supermarket|convenience|greengrocer"](around:${r},${lat},${lng});way["shop"~"supermarket|convenience|greengrocer"](around:${r},${lat},${lng}););out center 15;`,
+        menu: [
+          { product: 'Milk 1L', price: 4.5 },
+          { product: 'Dozen Eggs', price: 5.25 },
+          { product: 'White Bread', price: 3.95 },
+          { product: 'Apples 1kg', price: 4.75 },
+          { product: 'Olive Oil', price: 11.5 },
+          { product: 'Cheddar Block', price: 6.5 },
+        ],
+        fallback: [
+          { name: 'Fresh Market Co.', distance_m: 340, url: null },
+          { name: 'Neighborhood Grocer', distance_m: 620, url: null },
+          { name: 'Greenleaf Pantry', distance_m: 890, url: null },
+          { name: 'Harvest Corner', distance_m: 1150, url: null },
+        ],
+      },
+      salon: {
+        label: 'salon',
+        overpass: (r, lat, lng) => `[out:json][timeout:6];(node["shop"~"hairdresser|beauty"](around:${r},${lat},${lng});way["shop"~"hairdresser|beauty"](around:${r},${lat},${lng}););out center 15;`,
+        menu: [
+          { product: 'Haircut', price: 45.0 },
+          { product: 'Wash & Blowout', price: 38.0 },
+          { product: 'Color Touch-up', price: 85.0 },
+          { product: 'Trim', price: 28.0 },
+          { product: 'Deep Conditioning', price: 30.0 },
+        ],
+        fallback: [
+          { name: 'Studio Loom', distance_m: 310, url: null },
+          { name: 'Shear & Style', distance_m: 580, url: null },
+          { name: 'Crown Hair Bar', distance_m: 840, url: null },
+          { name: 'Northside Salon', distance_m: 1100, url: null },
+        ],
+      },
+      cafe: {
+        label: 'café',
+        overpass: (r, lat, lng) => `[out:json][timeout:6];(node["amenity"~"cafe|coffee_shop"](around:${r},${lat},${lng});way["amenity"~"cafe|coffee_shop"](around:${r},${lat},${lng}););out center 15;`,
+        menu: [
+          { product: 'Latte', price: 4.75 },
+          { product: 'Cappuccino', price: 4.5 },
+          { product: 'Americano', price: 3.5 },
+          { product: 'Cold Brew', price: 4.95 },
+          { product: 'Matcha Latte', price: 5.5 },
+          { product: 'Croissant', price: 4.25 },
+        ],
+        fallback: [
+          { name: 'Daily Grind', distance_m: 280, url: null },
+          { name: 'Bean There', distance_m: 520, url: null },
+          { name: 'Roast & Co.', distance_m: 790, url: null },
+          { name: 'Corner Espresso', distance_m: 1020, url: null },
+        ],
+      },
+      general: {
+        label: 'business',
+        overpass: (r, lat, lng) => `[out:json][timeout:6];(node["shop"](around:${r},${lat},${lng});node["amenity"~"cafe|restaurant|fast_food"](around:${r},${lat},${lng}););out center 15;`,
+        menu: [
+          { product: 'Standard Item', price: 12.0 },
+          { product: 'Signature Item', price: 18.0 },
+          { product: 'Starter Pack', price: 25.0 },
+          { product: 'Add-on', price: 6.0 },
+        ],
+        fallback: [
+          { name: 'Downtown Neighbor Co.', distance_m: 380, url: null },
+          { name: 'Main Street Supply', distance_m: 640, url: null },
+          { name: 'Local Collective', distance_m: 920, url: null },
+        ],
+      },
+    }
+
+    const detectCategory = (rawName: string, rawCat: string, rawUrl: string): keyof typeof CATEGORY_PROFILES => {
+      const hay = `${rawCat} ${rawName} ${rawUrl}`.toLowerCase()
+      if (/bak|bread|pastry|patisser|bagel|donut|doughnut|cupcake|cake|pie|croissant/.test(hay)) return 'bakery'
+      if (/pizza|pizzeria|slice/.test(hay)) return 'pizza'
+      if (/salon|hair|barber|beauty|spa|nail/.test(hay)) return 'salon'
+      if (/groc|market|supermarket|mart|pantry|bodega|produce/.test(hay)) return 'grocery'
+      if (/restaur|bistro|grill|diner|kitchen|taco|sushi|burger|ramen|pub|eatery/.test(hay)) return 'restaurant'
+      if (/caf[eé]|coffee|roast|espresso|tea|matcha|brew/.test(hay)) return 'cafe'
+      return rawCat.trim() ? 'general' : 'general'
+    }
+
     ;(async () => {
       try {
         const cleanSite = body.website?.trim()
@@ -684,16 +840,18 @@ export const mock = {
           : ''
         const bizName = body.name?.trim() || hostName || 'Your Business'
         const addr = body.address?.trim() || ''
+        const catKey = detectCategory(bizName, body.category ?? '', cleanSite ?? '')
+        const profile = CATEGORY_PROFILES[catKey]
 
-        setStep('site', 'running', cleanSite ? `Checking ${cleanSite.replace(/^https?:\/\//, '')}…` : `Setting up ${bizName}…`)
-        await new Promise((r) => setTimeout(r, 400))
+        setStep('site', 'running', cleanSite ? `Checking ${cleanSite.replace(/^https?:\/\//, '')}…` : `Setting up ${bizName} (${profile.label})…`)
+        await new Promise((r) => setTimeout(r, 300))
         if (ctrl.signal.aborted) return
-        setStep('site', 'done', cleanSite ? `Using ${bizName} (${cleanSite.replace(/^https?:\/\//, '')})` : `Business set to ${bizName}`)
+        setStep('site', 'done', cleanSite ? `Using ${bizName} · ${profile.label}` : `${bizName} · detected type: ${profile.label}`)
 
         // Step 2: Geocode via OpenStreetMap Nominatim, fallback to Photon
         let lat: number | null = null
         let lng: number | null = null
-        let resolvedAddr = addr || 'Your area'
+        let resolvedAddr = addr || 'Local area'
         const geoQuery = addr || `${bizName}`
         setStep('geo', 'running', `Finding location for “${geoQuery}” via OpenStreetMap…`)
         try {
@@ -708,7 +866,6 @@ export const mock = {
             resolvedAddr = nom[0].display_name.split(',').slice(0, 3).join(',').trim()
           }
         } catch {
-          // Try Photon fuzzy geocoder
           try {
             const ph = (await fetchJsonWithTimeout(
               `https://photon.komoot.io/api/?limit=1&q=${encodeURIComponent(geoQuery)}`,
@@ -722,82 +879,98 @@ export const mock = {
               resolvedAddr = [f.properties.street || f.properties.name, f.properties.city].filter(Boolean).join(', ') || geoQuery
             }
           } catch {
-            // Leave coordinates null and fall back cleanly
+            // Leave coordinates null and use category-matched estimates below
           }
         }
         if (ctrl.signal.aborted) return
-        setStep('geo', 'done', lat != null ? `Located near ${resolvedAddr}` : `No exact map pin found for “${geoQuery}” — continuing with your area`)
+        setStep('geo', 'done', lat != null ? `Located near ${resolvedAddr}` : `No exact map pin for “${geoQuery}” — matching by business type (${profile.label})`)
 
-        // Step 3: Nearby search via OpenStreetMap Overpass API
+        // Step 3: Nearby search via OpenStreetMap Overpass API (widening from 1200 m to 3000 m if sparse)
         let nearby: { name: string; distance_m: number; url: string | null }[] = []
         if (lat != null && lng != null) {
-          setStep('nearby', 'running', 'Looking for nearby competitors (800 m–3 km) via OpenStreetMap…')
-          try {
-            const overpass = `[out:json][timeout:6];(node["amenity"~"cafe|bakery|coffee_shop"](around:1200,${lat},${lng});way["amenity"~"cafe|bakery|coffee_shop"](around:1200,${lat},${lng}););out center 15;`
-            const data = (await fetchJsonWithTimeout(
-              `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(overpass)}`,
-              {},
-              6000,
-            )) as { elements?: { lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }[] }
-            const seen = new Set<string>([bizName.toLowerCase()])
-            for (const el of data.elements ?? []) {
-              const nm = el.tags?.name?.trim()
-              const elLat = el.lat ?? el.center?.lat
-              const elLon = el.lon ?? el.center?.lon
-              if (!nm || elLat == null || elLon == null || seen.has(nm.toLowerCase())) continue
-              seen.add(nm.toLowerCase())
-              nearby.push({
-                name: nm,
-                distance_m: haversineMeters(lat, lng, elLat, elLon),
-                url: el.tags?.website || el.tags?.['contact:website'] || null,
-              })
+          setStep('nearby', 'running', `Searching for nearby ${profile.label} competitors via OpenStreetMap…`)
+          for (const radius of [1200, 3000]) {
+            try {
+              const q = profile.overpass(radius, lat, lng)
+              const data = (await fetchJsonWithTimeout(
+                `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(q)}`,
+                {},
+                6000,
+              )) as { elements?: { lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }[] }
+              const seen = new Set<string>([bizName.toLowerCase()])
+              const found: { name: string; distance_m: number; url: string | null }[] = []
+              for (const el of data.elements ?? []) {
+                const nm = el.tags?.name?.trim()
+                const elLat = el.lat ?? el.center?.lat
+                const elLon = el.lon ?? el.center?.lon
+                if (!nm || elLat == null || elLon == null || seen.has(nm.toLowerCase())) continue
+                seen.add(nm.toLowerCase())
+                found.push({
+                  name: nm,
+                  distance_m: haversineMeters(lat, lng, elLat, elLon),
+                  url: el.tags?.website || el.tags?.['contact:website'] || null,
+                })
+              }
+              nearby = found.sort((a, b) => a.distance_m - b.distance_m).slice(0, 8)
+              if (nearby.length >= 3) break
+            } catch {
+              // continue to widen or fallback
             }
-            nearby = nearby.sort((a, b) => a.distance_m - b.distance_m).slice(0, 8)
-          } catch {
-            nearby = []
           }
         }
         if (ctrl.signal.aborted) return
 
-        // Step 4: Populate competitors and grid
-        state.business = { name: bizName, website: cleanSite, address: resolvedAddr, lat, lng, category: 'cafe', radius_m: 1200 }
-        if (nearby.length > 0) {
-          setStep('nearby', 'done', `Found ${nearby.length} nearby business${nearby.length === 1 ? '' : 'es'} via OpenStreetMap`)
-          setStep('prices', 'running', 'Preparing comparison grid and preview estimates…')
-          await new Promise((r) => setTimeout(r, 350))
-          if (ctrl.signal.aborted) return
-          state.competitors = nearby.map((n, i) => ({
-            id: Date.now() + i,
-            name: n.name,
-            slug: n.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || `comp-${i}`,
-            kind: n.url ? 'web' : 'listed',
-            url: n.url,
-            phone: null,
-            distance_m: n.distance_m,
-            last_checked_at: new Date().toISOString(),
-            status: 'ok',
-          }))
-          compPrices = {}
-          for (const c of state.competitors) {
-            compPrices[c.slug] = generateSamplePricesFor(c.name)
-          }
-          state.signals = []
-          state.insights = []
-          rebuildGrid()
-          recomputeAllThreats()
-          setStep('prices', 'done', 'Added all nearby businesses to your grid (edit prices anytime via chat or “Add business”)')
-        } else {
-          setStep('nearby', 'done', 'Could not pull live neighbors right now — kept your existing tracked grid')
-          rebuildGrid()
-          recomputeAllThreats()
+        // Step 4: Replace the business, menu, and competitors cleanly for this category (never recycle old café rows)
+        const usingLive = nearby.length > 0
+        const chosen = usingLive ? nearby : profile.fallback
+        state.business = { name: bizName, website: cleanSite, address: resolvedAddr, lat, lng, category: catKey, radius_m: 1200 }
+        state.our_menu = profile.menu.map((m, i) => ({ id: i + 1, product: m.product, price: m.price, size_oz: null }))
+        state.competitors = chosen.map((n, i) => ({
+          id: Date.now() + i,
+          name: n.name,
+          slug: n.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || `comp-${i}`,
+          kind: n.url ? 'web' : 'listed',
+          url: n.url,
+          phone: null,
+          distance_m: n.distance_m,
+          last_checked_at: new Date().toISOString(),
+          status: 'ok',
+        }))
+        compPrices = {}
+        historyOverrides = {}
+        for (const c of state.competitors) {
+          compPrices[c.slug] = generateSamplePricesFor(c.name)
         }
+        state.grid = { products: [], columns: [], cells: [] }
+        state.signals = []
+        state.insights = []
+        state.contacts = []
+        rebuildGrid()
+        if (state.competitors[0] && state.our_menu[0]) {
+          const topSlug = state.competitors[0].slug
+          const firstProduct = state.our_menu[0].product
+          const sampleCell = state.grid.cells.find((c) => c.slug === topSlug && c.product === firstProduct && c.price != null)
+          if (sampleCell && sampleCell.price != null) {
+            sampleCell.prev_price = +(sampleCell.price + 0.35).toFixed(2)
+            sampleCell.changed_at = new Date(Date.now() - 86_400_000).toISOString()
+          }
+        }
+        recomputeAllThreats()
 
+        setStep(
+          'nearby',
+          'done',
+          usingLive
+            ? `Found ${chosen.length} real nearby ${profile.label} competitor${chosen.length === 1 ? '' : 's'} via OpenStreetMap`
+            : `No live OpenStreetMap hits for this area — added ${chosen.length} sample ${profile.label} competitors (add a street/city or use + Add competitor for exact locals)`,
+        )
+        setStep('prices', 'done', `Built ${profile.label} price grid with ${state.our_menu.length} items (update any price in chat or via + Add competitor)`)
         state.last_scan_at = new Date().toISOString()
         push(false, null)
         emit({ type: 'state_reset', payload: {} })
       } catch (err) {
         if (!ctrl.signal.aborted) {
-          push(false, (err as Error).message || 'Setup did not finish. Try again or use sample data.')
+          push(false, (err as Error).message || 'Setup did not finish. Try again.')
         }
       }
     })()

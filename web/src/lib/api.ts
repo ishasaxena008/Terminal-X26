@@ -78,8 +78,8 @@ export const api = {
     isMock()
       ? mock.ask({ question, target })
       : req<AnswerOut>('POST', '/ask', target ? { question, context: target } : { question }, 15000),
-  /** Set up from the owner's website (and/or name + address). Progress arrives as `setup_progress` events. */
-  setup: (body: { website?: string; name?: string; address?: string }) =>
+  /** Set up from the owner's website (and/or name + address + category). Progress arrives as `setup_progress` events. */
+  setup: (body: { website?: string; name?: string; address?: string; category?: string }) =>
     isMock() ? mock.setup(body) : req<{ ok: boolean }>('POST', '/setup', body),
   setupCancel: () =>
     isMock() ? mock.setupCancel() : req<{ stopped: boolean }>('POST', '/setup/cancel'),

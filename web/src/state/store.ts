@@ -209,26 +209,36 @@ export function loadState(s: StateOut) {
     queryOwner = owner
     set({ queries: loadQueries(owner), answer: null })
   }
-  set((prev) => ({
-    our_menu: s.our_menu ?? [],
-    competitors: s.competitors ?? [],
-    grid: s.grid ?? null,
-    threats: s.threats ?? [],
-    insights: s.insights ?? [],
-    signals: s.signals ?? [],
-    research: s.research ?? [],
-    listening: !!s.listening,
-    last_scan_at: s.last_scan_at ?? null,
-    business: s.business ?? null,
-    myBusinesses: mergeBusinessList(prev.myBusinesses, s.business ?? null),
-    setup: s.setup ?? { running: false, steps: [], error: null },
-    contacts: s.contacts ?? [],
-    emailProvider: s.email_provider ?? null,
-    emailFrom: s.email_from ?? null,
-    pendingChanges: [],
-    mentions: [],
-    loaded: true,
-  }))
+  set((prev) => {
+    const products = s.grid?.products ?? []
+    const nextProduct = products.length && !products.includes(prev.view.product) ? products[0] : prev.view.product
+    const nextCompetitor = prev.view.competitor && (s.competitors ?? []).some((c) => c.slug === prev.view.competitor)
+      ? prev.view.competitor
+      : null
+    return {
+      our_menu: s.our_menu ?? [],
+      competitors: s.competitors ?? [],
+      grid: s.grid ?? null,
+      threats: s.threats ?? [],
+      insights: s.insights ?? [],
+      signals: s.signals ?? [],
+      research: s.research ?? [],
+      listening: !!s.listening,
+      last_scan_at: s.last_scan_at ?? null,
+      business: s.business ?? null,
+      myBusinesses: mergeBusinessList(prev.myBusinesses, s.business ?? null),
+      setup: s.setup ?? { running: false, steps: [], error: null },
+      contacts: s.contacts ?? [],
+      emailProvider: s.email_provider ?? null,
+      emailFrom: s.email_from ?? null,
+      view: nextProduct !== prev.view.product || nextCompetitor !== prev.view.competitor
+        ? { ...prev.view, product: nextProduct, competitor: nextCompetitor }
+        : prev.view,
+      pendingChanges: [],
+      mentions: [],
+      loaded: true,
+    }
+  })
 }
 
 let toastId = 1

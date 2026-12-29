@@ -1,4 +1,5 @@
-import { ExternalLink, Phone } from 'lucide-react'
+import { ExternalLink, HelpCircle, Phone } from 'lucide-react'
+import { useState } from 'react'
 import { useHoverContext } from '@/lib/hover'
 import { distance } from '@/lib/format'
 import type { ThreatOut } from '@/lib/types'
@@ -93,17 +94,43 @@ function ThreatCard({ t }: { t: ThreatOut }) {
 export function ThreatStrip() {
   const threats = useStore((s) => s.threats)
   const competitors = useStore((s) => s.competitors)
+  const [showHelp, setShowHelp] = useState(false)
   if (!threats.length) {
     if (!competitors.length) return null
     return <p className="text-sm text-ink-3">Threat scores appear after the first check of each competitor.</p>
   }
   const sorted = [...threats].sort((a, b) => b.score - a.score)
   return (
-    <section aria-label="Competitor threat scores" className="flex flex-col gap-1.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 px-0.5">
+    <section aria-label="Competitor threat scores" className="relative flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <span className="text-[0.8rem] font-semibold text-ink-2">Competitors by threat</span>
-        <span className="text-[0.76rem] text-ink-3">
-          Score 0–100 (distance, price gap & recent cuts) · Click a card to filter
+        <span className="relative inline-flex items-center gap-1.5 text-[0.76rem] text-ink-3">
+          <span>Score 0–100 · Click a card to filter</span>
+          <button
+            type="button"
+            onClick={() => setShowHelp((v) => !v)}
+            aria-expanded={showHelp}
+            aria-label="What does the score out of 100 mean?"
+            title="What does this score mean?"
+            className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-ink/5 hover:text-[#1F4E79]"
+          >
+            <HelpCircle size={14} strokeWidth={1.9} aria-hidden="true" />
+          </button>
+          {showHelp && (
+            <div
+              role="dialog"
+              aria-label="Threat score guide"
+              className="absolute right-0 top-full z-30 mt-1.5 w-[18.5rem] rounded-xl border border-line bg-panel p-3.5 text-left text-[0.8rem] leading-relaxed text-ink-2 shadow-[var(--shadow-pop)]"
+            >
+              <p className="font-semibold text-[#152A32]">What the score out of 100 means</p>
+              <p className="mt-1">Combines distance, price gap, recent cuts, openings, and reviews to show how likely a shop is to pull customers away.</p>
+              <ul className="mt-2 space-y-0.5 border-t border-line pt-2 text-[0.76rem]">
+                <li><span className="font-semibold text-[#152A32]">0–39 Low</span> · Farther or priced higher/similar</li>
+                <li><span className="font-semibold text-amber">40–64 Medium</span> · Close by or undercutting key items</li>
+                <li><span className="font-semibold text-danger">65–100 High</span> · Strong overlap and aggressive pricing</li>
+              </ul>
+            </div>
+          )}
         </span>
       </div>
       <div className="flex gap-2.5 overflow-x-auto pb-0.5">
