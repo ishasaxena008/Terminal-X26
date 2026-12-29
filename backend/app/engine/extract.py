@@ -94,7 +94,7 @@ COUNTRIES = {"japan", "united states", "usa", "canada", "mexico", "colombia", "e
              "united kingdom", "uk", "australia", "new zealand", "tanzania", "uganda", "bolivia", "ecuador"}
 PLACE_RE = re.compile(r"^[A-Z][A-Za-z.' ]+[,.]\s?[A-Z]{2}$")       # "Portland, OR", "Portland. OR"
 
-MAX_MENU_PRICE = 30.0   # no café drink or snack costs more; above this it's gear, beans or catering
+MAX_MENU_PRICE = 80.0   # drinks, pastries, sandwiches, cakes and entrées; above this it's usually catering or equipment
 
 
 def _is_place(name: str) -> bool:
@@ -210,14 +210,15 @@ def _from_llm(text: str):
         if not llm.available() or not (text or "").strip():
             return None
         out = llm.generate_json(
-            "Extract the in-store café menu (drinks and food a customer orders at the counter) from this web page "
-            "text. Skip retail goods (coffee beans, tea tins, mugs, tumblers, brewers, merch, gift cards), shipping, "
-            "promos and 'from $X' teasers. Use only what is on the page; never guess. If there is no café menu, "
-            "return an empty items list. Name each item by the drink or dish itself (e.g. 'Iced Matcha Latte'), "
+            "Extract the in-store menu or price list (drinks, pastries, baked goods, food, or core services a customer "
+            "orders) from this web page text. Skip retail merch (mugs, tumblers, brewers, apparel, gift cards), shipping, "
+            "promos and 'from $X' teasers. Use only what is on the page; never guess. If there is no menu or price list, "
+            "return an empty items list. Name each item concisely (e.g. 'Iced Matcha Latte', 'Butter Croissant'), "
             "never by its description. For several sizes, list each size as its own item with size_oz when given. "
             "At most 60 items; compact JSON, no whitespace.\n\n" + text[:12000],
-            system="You extract café menu items, extra fees and policies from page text.", schema_hint=LLM_SCHEMA,
-            max_tokens=6000, timeout=30)
+            system="You extract menu items, prices, extra fees and policies from local business web pages.",
+            schema_hint=LLM_SCHEMA,
+            max_tokens=6000, timeout=25)
     except Exception:
         return None
     if not isinstance(out, dict):

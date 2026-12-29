@@ -237,7 +237,7 @@ async def find_menu(page: dict, url: str) -> Optional[tuple[dict, dict, str]]:
     """Follow an already-fetched homepage's menu links. (extracted data, menu page, menu url) or None.
     Homepages mostly show shop products and teasers; the menu page has the real drink prices."""
     best = None
-    for link in _menu_links(page.get("url") or url, page["html"]):
+    for link in _menu_links(page.get("url") or url, page["html"])[:3]:
         try:
             sub = await fetch_page(link)
             d2 = await asyncio.to_thread(extract_items, sub["text"], sub["html"])
@@ -625,8 +625,13 @@ async def _run(website: Optional[str], name: Optional[str], address: Optional[st
                 emit("state_reset", {})
 
     await asyncio.gather(*(scan(p) for p in to_scan))
-    _progress("prices", "done", f"Got prices from {got} of {len(to_scan)} websites"
-              + ("" if got else ". Most café sites don't publish prices."))
+    from .engine.fetch import _nimble_key
+    hint = ""
+    if not got:
+        missing = [k for k, ok in (("NIMBLE_API_KEY", bool(_nimble_key())), ("GEMINI_API_KEY", llm.available())) if not ok]
+        hint = (f" (Add {', '.join(missing)} on the backend to read JS-rendered menus & search prices.)"
+                if missing else ". Most sites block bots or don't publish prices directly.")
+    _progress("prices", "done", f"Got prices from {got} of {len(to_scan)} websites{hint}")
 
     # many local businesses don't publish prices on their own site: look for them on the web
     if llm.available():
@@ -695,6 +700,11 @@ async def _prices_from_web_search(prof: dict) -> None:
             for it in items[:12]:
                 s.add(Item(competitor_id=cid, product=it["product"], price=it["price"], size_oz=it["size_oz"],
                            source="search"))
+            c = s.get(Competitor, cid)
+            if c:
+                c.status = "ok"
+                c.last_checked_at = utcnow()
+                s.add(c)
             s.commit()
         found += 1
         _progress("search", "running", f"Searching the web for prices… found some for {found} of {len(todo)}")
