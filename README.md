@@ -105,3 +105,8 @@ VITE_MOCK=0
 ## Team
 
 Created by a team of 6 undergrad students from **University of Waterloo** at the Terminal X26 hackathon.
+
+> [!NOTE]
+> **Live Demo:** [View the deployed app here](https://terminal-x26.onrender.com/#overview)
+>
+> For a quick overview, explore the **built-in sample data** first. Adding a custom business triggers live OpenStreetMap discovery, real-time website scraping, and API lookups on the fly, which can take a bit of time to finish (and the Render server may take ~30–60 seconds to wake up on the first visit).
