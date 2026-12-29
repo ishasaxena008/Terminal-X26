@@ -190,6 +190,12 @@ function mergeBusinessList(existing: Business[], next: Business | null | undefin
   return [...existing, next]
 }
 
+export function sameBusiness(a: Business, b: Business | null | undefined): boolean {
+  if (!b) return false
+  return a.name.trim().toLowerCase() === b.name.trim().toLowerCase()
+    && (a.address || '').trim().toLowerCase() === (b.address || '').trim().toLowerCase()
+}
+
 export function addMyBusiness(biz: Business) {
   set((s) => ({
     business: biz,
@@ -201,6 +207,47 @@ export function addMyBusiness(biz: Business) {
         }
       : s.grid,
   }))
+}
+
+export function removeMyBusiness(biz: Business): Business[] {
+  let remaining: Business[] = []
+  set((s) => {
+    remaining = s.myBusinesses.filter((b) => !sameBusiness(b, biz))
+    return { myBusinesses: remaining }
+  })
+  return remaining
+}
+
+export function clearWorkspace() {
+  queryOwner = ''
+  saveQueries([])
+  set({
+    our_menu: [],
+    competitors: [],
+    grid: null,
+    threats: [],
+    insights: [],
+    signals: [],
+    research: [],
+    listening: false,
+    last_scan_at: null,
+    pendingChanges: [],
+    mentions: [],
+    flashing: {},
+    scanning: {},
+    business: null,
+    setup: { running: false, steps: [], error: null },
+    contacts: [],
+    queries: [],
+    answer: null,
+    askPending: null,
+    askTarget: null,
+    highlight: null,
+    setupOpen: false,
+    addBusinessOpen: false,
+    view: DEFAULT_VIEW,
+    viewHistory: [],
+  })
 }
 
 export function loadState(s: StateOut) {

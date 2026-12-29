@@ -1288,4 +1288,29 @@ export const mock = {
     historyOverrides = {}
     return { ok: true }
   },
+
+  async deleteBusiness() {
+    setupAbort?.abort()
+    setupAbort = null
+    state = {
+      our_menu: [],
+      competitors: [],
+      grid: { products: [], columns: [], cells: [] },
+      threats: [],
+      insights: [],
+      signals: [],
+      research: [],
+      listening: false,
+      last_scan_at: null,
+      business: null,
+      setup: { running: false, steps: [], error: null },
+      contacts: [],
+    }
+    scenarioApplied = false
+    compPrices = {}
+    historyOverrides = {}
+    emit({ type: 'listening', payload: { on: false } })
+    emit({ type: 'state_reset', payload: {} })
+    return { ok: true }
+  },
 }

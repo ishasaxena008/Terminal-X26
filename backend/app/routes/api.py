@@ -426,6 +426,19 @@ def reset(session: Session = Depends(get_session)):
     return {"ok": True}
 
 
+@router.delete("/business", dependencies=auth)
+def delete_business(session: Session = Depends(get_session)):
+    """Remove the current business and return the app to a fresh, empty state (never re-seeds demo data)."""
+    wipe_db(session)
+    from .. import business
+    business.load(session)
+    state.setup = {"running": False, "steps": [], "error": None}
+    state.reset()
+    emit("listening", {"on": False})
+    emit("state_reset", {})
+    return {"ok": True}
+
+
 # --------------- debug helpers (not in contract, safe to use) ---------------
 @router.get("/events/recent")
 def recent_events(limit: int = 50, type: Optional[str] = None):

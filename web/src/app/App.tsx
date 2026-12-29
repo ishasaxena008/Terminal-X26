@@ -29,7 +29,7 @@ export default function App() {
   const hasData = useStore((s) => (s.grid?.products.length ?? 0) > 0)
   const tab = useTab((s) => s.tab)
   const needsSetup = useStore(
-    (s) => s.loaded && (s.setupOpen || (tab !== 'about' && s.mode === 'live' && !s.business)),
+    (s) => s.loaded && (s.setupOpen || (tab !== 'about' && !s.business)),
   )
   const isAbout = tab === 'about' && !needsSetup
 

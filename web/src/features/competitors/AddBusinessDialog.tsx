@@ -1,12 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Building2, Check, LoaderCircle, LocateFixed, Plus, X } from 'lucide-react'
+import { Building2, Check, LoaderCircle, LocateFixed, Plus, Trash2, X } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { openTab } from '@/app/tabs'
 import { api } from '@/lib/api'
 import { detectDeviceAddress } from '@/lib/locate'
 import type { Business } from '@/lib/types'
 import { Button, cx } from '@/lib/ui'
-import { addMyBusiness, set, toast, useStore } from '@/state/store'
+import { addMyBusiness, clearWorkspace, removeMyBusiness, sameBusiness, set, toast, useStore } from '@/state/store'
 
 const field =
   'h-10 w-full rounded-lg border border-line-2 bg-panel px-3 text-[0.92rem] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-ink-3 focus:border-accent focus:shadow-[0_0_0_3px_rgb(31_78_121/0.12)] disabled:opacity-60'
@@ -22,6 +22,8 @@ export function AddBusinessDialog() {
   const [address, setAddress] = useState('')
   const [category, setCategory] = useState('')
   const [locating, setLocating] = useState(false)
+  const [confirmKey, setConfirmKey] = useState<string | null>(null)
+  const [deletingKey, setDeletingKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const fillMyLocation = async () => {
@@ -40,6 +42,7 @@ export function AddBusinessDialog() {
   useEffect(() => {
     if (!open) return
     setError(null)
+    setConfirmKey(null)
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') set({ addBusinessOpen: false }) }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -97,8 +100,40 @@ export function AddBusinessDialog() {
     runDiscoveryFor(nextBiz)
   }
 
-  const isSame = (a: Business, b: Business | null) =>
-    !!b && a.name.toLowerCase() === b.name.toLowerCase() && (a.address || '').toLowerCase() === (b.address || '').toLowerCase()
+  const keyOf = (b: Business) => `${b.name}|${b.address ?? ''}`
+
+  const handleDelete = async (biz: Business) => {
+    const k = keyOf(biz)
+    const wasActive = sameBusiness(biz, current)
+    setDeletingKey(k)
+    setError(null)
+    try {
+      const remaining = removeMyBusiness(biz)
+      setConfirmKey(null)
+      if (!wasActive) {
+        toast(`Removed ${biz.name}`, 'info')
+        return
+      }
+      if (remaining.length > 0) {
+        const next = remaining[0]
+        addMyBusiness(next)
+        toast(`Deleted ${biz.name} — switched to ${next.name}`, 'info')
+        set({ addBusinessOpen: false })
+        openTab('overview')
+        runDiscoveryFor(next)
+      } else {
+        await api.deleteBusiness()
+        clearWorkspace()
+        openTab('about')
+        toast(`Deleted ${biz.name} — you're back to a fresh start.`, 'success')
+      }
+    } catch (err) {
+      addMyBusiness(biz)
+      setError(`Couldn't delete ${biz.name}: ${(err as Error).message}`)
+    } finally {
+      setDeletingKey(null)
+    }
+  }
 
   return (
     <AnimatePresence>
@@ -127,7 +162,7 @@ export function AddBusinessDialog() {
                   Add a business
                 </h2>
                 <p className="text-[0.8rem] text-ink-3">
-                  Manage more than one of your own locations or shops.
+                  Manage, switch, or delete your own locations or shops.
                 </p>
               </div>
               <button
@@ -146,16 +181,26 @@ export function AddBusinessDialog() {
                   <p className="mb-2 text-[0.78rem] font-medium text-ink-3">Your businesses</p>
                   <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-panel-2/40">
                     {businesses.map((b) => {
-                      const active = isSame(b, current)
+                      const k = keyOf(b)
+                      const active = sameBusiness(b, current)
+                      const confirming = confirmKey === k
+                      const busy = deletingKey === k
                       return (
-                        <li key={`${b.name}|${b.address ?? ''}`}>
+                        <li
+                          key={k}
+                          className={cx(
+                            'flex items-center gap-2 pr-2 transition-colors',
+                            active && 'bg-accent-soft/60',
+                          )}
+                        >
                           <button
                             type="button"
-                            onClick={() => switchTo(b)}
-                            className={cx(
-                              'flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-ink/5',
-                              active && 'bg-accent-soft/60',
-                            )}
+                            disabled={busy}
+                            onClick={() => {
+                              setConfirmKey(null)
+                              switchTo(b)
+                            }}
+                            className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-ink/5 disabled:opacity-60"
                           >
                             <div className="min-w-0">
                               <div className="truncate text-[0.9rem] font-medium text-ink">{b.name}</div>
@@ -165,15 +210,48 @@ export function AddBusinessDialog() {
                                 </div>
                               )}
                             </div>
-                            {active ? (
-                              <span className="inline-flex shrink-0 items-center gap-1 text-[0.78rem] font-medium text-accent">
-                                <Check size={14} strokeWidth={2.2} aria-hidden="true" />
-                                Active
-                              </span>
-                            ) : (
-                              <span className="shrink-0 text-[0.78rem] text-ink-3">Switch</span>
+                            {!confirming && (
+                              active ? (
+                                <span className="inline-flex shrink-0 items-center gap-1 text-[0.78rem] font-medium text-accent">
+                                  <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                                  Active
+                                </span>
+                              ) : (
+                                <span className="shrink-0 text-[0.78rem] text-ink-3">Switch</span>
+                              )
                             )}
                           </button>
+
+                          {confirming ? (
+                            <div className="flex shrink-0 items-center gap-1.5 py-1">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleDelete(b)}
+                                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md bg-danger px-2.5 text-[0.76rem] font-medium text-[#FFFDF2] transition-opacity hover:opacity-90 disabled:opacity-50"
+                              >
+                                {busy ? <LoaderCircle size={12} className="animate-spin" aria-hidden="true" /> : 'Delete'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => setConfirmKey(null)}
+                                className="inline-flex h-7 cursor-pointer items-center rounded-md border border-line-2 bg-panel px-2 text-[0.76rem] font-medium text-ink-2 transition-colors hover:text-ink"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmKey(k)}
+                              aria-label={`Delete ${b.name}`}
+                              title={`Delete ${b.name}`}
+                              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-danger/10 hover:text-danger"
+                            >
+                              <Trash2 size={15} strokeWidth={1.85} aria-hidden="true" />
+                            </button>
+                          )}
                         </li>
                       )
                     })}
