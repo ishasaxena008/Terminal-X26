@@ -6,22 +6,16 @@ Built for independent business owners who don't have time to check competitor we
 
 ## What It Does
 
-- **Finds Competitors Automatically** — Enter your business name, website, or address. Watchdog detects your business type (café, bakery, pizza shop, grocery, salon, etc.) and pulls nearby matches from OpenStreetMap.
-- **Compares Prices & Trends** — Side-by-side price table (`green` = cheapest, `−%` = below you), clickable rows that graph price history, and a **What changed** log for recent cuts.
-- **Explains Threat Scores (0–100)** — Ranks competitors by distance, price gap, recent cuts, openings, and reviews, with a clickable **?** guide explaining Low, Medium, and High scores.
-- **Supports Multiple Businesses & Manual Adds** — Switch between shops you own with **+ Add business**, or track any specific competitor manually with **+ Add competitor** (even outside your category).
-- **Built-In Voice & Point-and-Ask** — No extra downloads needed. Hover over any price or card, hold **Space**, and ask a question out loud—Watchdog locks onto that exact item and answers from your data. You can also dictate or type in the **Assistant** panel.
-- **Safe Outreach for Missing Data** — Shows **Call** and **Email** buttons only when a competitor's prices aren't online. Email opens a pre-written draft for you to edit before sending (calling is disabled in the preview).
-
-## How It Works
-
 ```mermaid
 flowchart LR
-  You[You: Click, Type, or Hold Space] --> App[Watchdog Website<br/>React + TypeScript]
-  App --> Maps[OpenStreetMap<br/>Finds nearby shops]
-  App --> Voice[Browser Voice API<br/>Built-in mic + point-and-ask]
-  App --> Data[Sample Data<br/>Preview mode]
-  App -.-> Backend[Optional Python Backend<br/>Live web scraping + Gemini + Email]
+  Input[Add business, hold Space, or chat] --> App[Watchdog App<br/>FastAPI / Browser Preview]
+  App --> Voice[Built-in voice & Assistant]
+  Voice --> Gemini[Optional Google Gemini]
+  Voice --> Advice[Research cards & pricing advice]
+  App --> Engine[Competitor Engine<br/>OpenStreetMap + live scraper]
+  Engine --> Outreach[Call / Email drafts<br/>only if prices are missing]
+  Engine --> WS[Live updates]
+  WS --> Web[Price grid, threat scores 0–100,<br/>timeline & what changed]
 ```
 
 ## Getting Started
